@@ -147,6 +147,10 @@ impl WarningLedger {
         })
     }
 
+    pub(in crate::guard) fn appeal_scope(&self) -> (Community, Subject) {
+        (self.community, self.subject)
+    }
+
     pub fn version(&self) -> u64 {
         self.version
     }

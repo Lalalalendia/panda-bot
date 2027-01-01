@@ -1,6 +1,7 @@
 //! Offline moderation decisions. This module never executes external actions.
 use panda_core::{Profile, Scope};
 
+pub mod appeals;
 pub mod captcha;
 pub mod complaints;
 pub mod filters;
