@@ -3,6 +3,7 @@ use panda_core::{Profile, Scope};
 
 pub mod flood;
 pub mod policy;
+pub mod repeat;
 pub mod scam;
 pub mod spam;
 
