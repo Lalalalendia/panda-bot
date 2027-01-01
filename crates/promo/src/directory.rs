@@ -149,6 +149,7 @@ pub struct Card {
     pub id: u64,
     pub slug: String,
     pub kind: Kind,
+    pub username: String,
     pub title: String,
     pub description: String,
     pub languages: Vec<u64>,
@@ -272,6 +273,7 @@ pub(crate) fn eligible<'a>(row: &'a Row<'a>, now: u64) -> Result<Option<Eligible
             id: entry.id,
             slug: entry.slug.to_owned(),
             kind,
+            username: entry.username.as_str().to_owned(),
             title: entry.title.to_owned(),
             description: entry.description.to_owned(),
             languages: entry.taxonomy.languages.to_vec(),
@@ -298,13 +300,17 @@ pub(crate) fn collect<'a>(rows: &'a [Row<'a>], now: u64) -> Result<Vec<Eligible<
     let mut scopes = BTreeSet::new();
     let mut result = Vec::new();
     for row in rows {
+        // Canonical source must not contain both a prior public version and
+        // a current withdrawn version for the same stable identity.
+        let entry = &row.entry;
+        let scope = entry.snapshot.scope;
+        if !ids.insert(entry.id)
+            || !slugs.insert(entry.slug)
+            || !scopes.insert((scope.environment, scope.chat_id))
+        {
+            return Err(Denial::ConflictingFact);
+        }
         if let Some(value) = eligible(row, now)? {
-            if !ids.insert(value.card.id)
-                || !slugs.insert(value.card.slug.clone())
-                || !scopes.insert((value.scope.environment, value.scope.bot_id, value.scope.chat_id))
-            {
-                return Err(Denial::ConflictingFact);
-            }
             result.push(value);
         }
     }

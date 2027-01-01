@@ -11,6 +11,8 @@ use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Subject {
+    Directory,
+    Community(u64),
     Book(u64),
     Translator(u64),
     Team(u64),
@@ -19,7 +21,8 @@ pub enum Subject {
 impl Subject {
     fn valid(self) -> bool {
         match self {
-            Self::Book(id) | Self::Translator(id) | Self::Team(id) => id > 0,
+            Self::Directory => true,
+            Self::Community(id) | Self::Book(id) | Self::Translator(id) | Self::Team(id) => id > 0,
         }
     }
 }
@@ -123,6 +126,9 @@ pub fn recommendations(
     now: u64,
 ) -> Result<Vec<Placement>, Denial> {
     check_page(key, context, now)?;
+    if matches!(key.subject, Subject::Directory | Subject::Community(_)) {
+        return Err(Denial::Invalid);
+    }
     if placement.key != key {
         return Err(Denial::WrongScope);
     }
@@ -209,6 +215,7 @@ pub fn resolve_transition(
     }
     let value = eligible(row, now)?.ok_or(Denial::Unavailable)?;
     if transition.placement_id == 0
+        || matches!(transition.page.subject, Subject::Community(id) if id != value.card.id)
         || transition.community_id != value.card.id
         || transition.community_revision != value.community_revision
         || transition.metadata_revision != value.metadata_revision

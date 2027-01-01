@@ -169,6 +169,10 @@ impl PublicUsername {
         Some(Self(name))
     }
 
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+
     pub fn url(&self) -> String {
         format!("https://t.me/{}", self.0)
     }
