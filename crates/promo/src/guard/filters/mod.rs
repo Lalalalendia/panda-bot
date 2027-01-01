@@ -60,7 +60,10 @@ impl Assessment {
 /// An unsupported target means incomplete coverage, not absence of links.
 pub(super) fn validated_link_count(text: &str, entities: &[Entity<'_>]) -> Result<usize, ()> {
     let targets = entities::targets(text, entities)?;
-    if targets.iter().any(|target| Address::parse(target).filter(supported).is_none()) {
+    if targets
+        .iter()
+        .any(|target| Address::parse(target).filter(supported).is_none())
+    {
         return Err(());
     }
     Ok(targets.len())

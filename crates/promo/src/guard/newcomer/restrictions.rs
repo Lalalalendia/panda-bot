@@ -3,7 +3,9 @@ use std::collections::BTreeSet;
 use crate::guard::captcha;
 use crate::guard::policy::MemberState;
 
-use super::{Expiry, Individual, Key, Live, Permissions, Problem, Snapshot, MAX_LEASES, MAX_WINDOW};
+use super::{
+    Expiry, Individual, Key, Live, Permissions, Problem, Snapshot, MAX_LEASES, MAX_WINDOW,
+};
 
 const MIN_REMAINING: u64 = 30;
 const MAX_REMAINING: u64 = 366 * 86400;
@@ -72,10 +74,14 @@ fn valid_lease(lease: Lease) -> bool {
         && lease.allowed != Permissions::ALL
         && !matches!(lease.expiry, Expiry::Until(0))
         && match lease.purpose {
-            Purpose::Captcha => matches!(lease.expiry, Expiry::Until(_))
-                && lease.allowed == Permissions::ALL.without(Permissions::CONTENT),
-            Purpose::NewcomerMedia => matches!(lease.expiry, Expiry::Until(_))
-                && lease.allowed == Permissions::ALL.without(Permissions::MEDIA),
+            Purpose::Captcha => {
+                matches!(lease.expiry, Expiry::Until(_))
+                    && lease.allowed == Permissions::ALL.without(Permissions::CONTENT)
+            }
+            Purpose::NewcomerMedia => {
+                matches!(lease.expiry, Expiry::Until(_))
+                    && lease.allowed == Permissions::ALL.without(Permissions::MEDIA)
+            }
             Purpose::Moderation => true,
         }
 }
@@ -102,7 +108,11 @@ fn compose(baseline: Snapshot, leases: impl Iterator<Item = Lease>) -> (Snapshot
     }
     let individual = any.then_some(Individual {
         allowed: baseline.effective.intersect(allowed),
-        expiry: if indefinite { Expiry::Indefinite } else { Expiry::Until(latest) },
+        expiry: if indefinite {
+            Expiry::Indefinite
+        } else {
+            Expiry::Until(latest)
+        },
     });
     let desired = Snapshot {
         defaults: baseline.defaults,
@@ -115,7 +125,10 @@ fn compose(baseline: Snapshot, leases: impl Iterator<Item = Lease>) -> (Snapshot
 /// Only a candidate for a first owned restriction. Capture the complete
 /// baseline before handoff; do not mutate an already restricted member.
 pub fn initial(live: Live, lease: Lease) -> Result<Plan, Problem> {
-    if !live.current() || !live.enabled || !live.supergroup || !live.can_restrict
+    if !live.current()
+        || !live.enabled
+        || !live.supergroup
+        || !live.can_restrict
         || live.membership != MemberState::Regular
     {
         return Err(Problem::Authority);
@@ -152,9 +165,13 @@ fn validate_ledger(live: Live, ledger: Ledger<'_>) -> Result<(), Problem> {
     if !live.current() || !live.supergroup || !live.can_restrict {
         return Err(Problem::Authority);
     }
-    if ledger.version == 0 || ledger.version == u64::MAX || ledger.leases.is_empty()
-        || !ledger.baseline.valid() || ledger.baseline.individual.is_some()
-        || !ledger.applied.valid() || live.permissions.defaults != ledger.baseline.defaults
+    if ledger.version == 0
+        || ledger.version == u64::MAX
+        || ledger.leases.is_empty()
+        || !ledger.baseline.valid()
+        || ledger.baseline.individual.is_some()
+        || !ledger.applied.valid()
+        || live.permissions.defaults != ledger.baseline.defaults
     {
         return Err(Problem::Conflict);
     }
@@ -162,7 +179,11 @@ fn validate_ledger(live: Live, ledger: Ledger<'_>) -> Result<(), Problem> {
         return Err(Problem::Capacity);
     }
     let mut ids = BTreeSet::new();
-    if ledger.leases.iter().any(|lease| !valid_lease(*lease) || !ids.insert(lease.id)) {
+    if ledger
+        .leases
+        .iter()
+        .any(|lease| !valid_lease(*lease) || !ids.insert(lease.id))
+    {
         return Err(Problem::Conflict);
     }
     if compose(ledger.baseline, ledger.leases.iter().copied()).0 != ledger.applied {
@@ -200,13 +221,20 @@ fn eligible(live: Live, lease: Lease, cause: Release) -> bool {
 /// No direct Telegram call, no automatic release of a moderation sanction.
 pub fn release(live: Live, ledger: Ledger<'_>, id: u64, cause: Release) -> Result<Plan, Problem> {
     validate_ledger(live, ledger)?;
-    let lease = ledger.leases.iter().find(|lease| lease.id == id).ok_or(Problem::Conflict)?;
+    let lease = ledger
+        .leases
+        .iter()
+        .find(|lease| lease.id == id)
+        .ok_or(Problem::Conflict)?;
     if !eligible(live, *lease, cause) {
         return Err(Problem::Authority);
     }
     let remaining = ledger.leases.iter().copied().filter(|lease| lease.id != id);
     // Other expired rows need an independent authoritative reconciliation.
-    if remaining.clone().any(|lease| matches!(lease.expiry, Expiry::Until(until) if until <= live.now)) {
+    if remaining
+        .clone()
+        .any(|lease| matches!(lease.expiry, Expiry::Until(until) if until <= live.now))
+    {
         return Err(Problem::Manual);
     }
     let (desired, next_reconcile) = compose(ledger.baseline, remaining);
@@ -216,7 +244,8 @@ pub fn release(live: Live, ledger: Ledger<'_>, id: u64, cause: Release) -> Resul
     // The native restriction may already have expired: no mutation if exact
     // regular baseline is observed and no remaining sanction exists.
     let already_regular = live.membership == MemberState::Regular
-        && live.permissions == desired && desired.individual.is_none();
+        && live.permissions == desired
+        && desired.individual.is_none();
     if !currently_owned && !already_regular {
         return Err(Problem::Conflict);
     }

@@ -1,6 +1,9 @@
 use crate::guard::policy::Community;
-use crate::guard::{filters, ActorStatus, AuthoritySnapshot, Coverage, Evidence, Finding, MessageKind, Mode, Observation, Policy, Reason, Sender, Signal};
 use crate::guard::policy::ListResult;
+use crate::guard::{
+    filters, ActorStatus, AuthoritySnapshot, Coverage, Evidence, Finding, MessageKind, Mode,
+    Observation, Policy, Reason, Sender, Signal,
+};
 
 use super::{initial, valid_window, Expiry, Key, Lease, Live, Permissions, Plan, Problem, Purpose};
 
@@ -27,10 +30,14 @@ pub struct Config {
 
 impl Config {
     fn valid(self) -> bool {
-        self.community.valid() && self.revision > 0
+        self.community.valid()
+            && self.revision > 0
             && self.options.first_message.is_none_or(valid_window)
             && self.options.media.is_none_or(valid_window)
-            && self.options.links.is_none_or(|link| link.rule_id > 0 && valid_window(link.seconds))
+            && self
+                .options
+                .links
+                .is_none_or(|link| link.rule_id > 0 && valid_window(link.seconds))
     }
 }
 
@@ -82,7 +89,13 @@ impl State {
         if config.community != live.key.community || config.revision != live.policy_revision {
             return Err(Problem::Scope);
         }
-        if !live.current() || !live.enabled || !live.permissions.effective.contains(Permissions::SEND_MESSAGES) {
+        if !live.current()
+            || !live.enabled
+            || !live
+                .permissions
+                .effective
+                .contains(Permissions::SEND_MESSAGES)
+        {
             return Err(Problem::Authority);
         }
         let admitted_at = context.admitted_at.ok_or(Problem::Authority)?;
@@ -92,7 +105,9 @@ impl State {
             return Err(Problem::Clock);
         }
         let first = match config.options.first_message {
-            Some(seconds) => First::Awaiting { until: started.checked_add(seconds).ok_or(Problem::Clock)? },
+            Some(seconds) => First::Awaiting {
+                until: started.checked_add(seconds).ok_or(Problem::Clock)?,
+            },
             None => First::Off,
         };
         Ok(Self {
@@ -127,7 +142,10 @@ impl State {
         if self.key != context.live.key {
             return Err(Problem::Scope);
         }
-        if context.live.now < self.updated_at || context.observed_through > context.live.now || self.version == u64::MAX {
+        if context.live.now < self.updated_at
+            || context.observed_through > context.live.now
+            || self.version == u64::MAX
+        {
             return Err(Problem::Clock);
         }
         Ok(())
@@ -142,7 +160,11 @@ impl State {
     }
 
     fn writable(self, context: Context) -> bool {
-        context.live.permissions.effective.contains(Permissions::SEND_MESSAGES)
+        context
+            .live
+            .permissions
+            .effective
+            .contains(Permissions::SEND_MESSAGES)
             && context.writable_since.is_some_and(|at| at <= self.started)
     }
 
@@ -155,7 +177,10 @@ impl State {
     }
 
     fn pending(self) -> bool {
-        matches!(self.first, First::Awaiting { .. } | First::ReviewNoMessage { .. })
+        matches!(
+            self.first,
+            First::Awaiting { .. } | First::ReviewNoMessage { .. }
+        )
     }
 
     /// Missing coverage or interrupted ability to write is never a violation.
@@ -166,7 +191,15 @@ impl State {
             return Ok(self);
         }
         if !self.active(context) {
-            return Ok(self.change(context, if self.pending() { First::Manual } else { self.first }, true));
+            return Ok(self.change(
+                context,
+                if self.pending() {
+                    First::Manual
+                } else {
+                    self.first
+                },
+                true,
+            ));
         }
         if self.pending() && !self.writable(context) {
             return Ok(self.change(context, First::Manual, false));
@@ -200,18 +233,31 @@ impl State {
             First::Awaiting { until } | First::ReviewNoMessage { until } => until,
             _ => return self.tick(context),
         };
-        if event.at < self.started || event.at >= until
+        if event.at < self.started
+            || event.at >= until
             || event.observation.sender != Sender::User(self.key.user)
             || message.message_id <= 0
             || event.observation.key.revision == 0
-            || !matches!(event.observation.kind, MessageKind::Text | MessageKind::Caption | MessageKind::Forwarded | MessageKind::Album)
+            || !matches!(
+                event.observation.kind,
+                MessageKind::Text
+                    | MessageKind::Caption
+                    | MessageKind::Forwarded
+                    | MessageKind::Album
+            )
         {
             return self.tick(context);
         }
         if event.observation.coverage != Coverage::Complete {
             return Ok(self.change(context, First::Manual, false));
         }
-        Ok(self.change(context, First::Satisfied { message: message.message_id }, false))
+        Ok(self.change(
+            context,
+            First::Satisfied {
+                message: message.message_id,
+            },
+            false,
+        ))
     }
 
     /// Optional finite media-only restriction, bound to the confirmed
@@ -223,12 +269,15 @@ impl State {
         }
         let seconds = self.config.options.media.ok_or(Problem::Config)?;
         let until = self.started.checked_add(seconds).ok_or(Problem::Clock)?;
-        initial(context.live, Lease {
-            id: lease_id,
-            purpose: Purpose::NewcomerMedia,
-            allowed: Permissions::ALL.without(Permissions::MEDIA),
-            expiry: Expiry::Until(until),
-        })
+        initial(
+            context.live,
+            Lease {
+                id: lease_id,
+                purpose: Purpose::NewcomerMedia,
+                allowed: Permissions::ALL.without(Permissions::MEDIA),
+                expiry: Expiry::Until(until),
+            },
+        )
     }
 
     pub fn links(
@@ -257,7 +306,10 @@ impl State {
             return LinkOutcome::Unavailable;
         }
         if !self.active(context) {
-            return if self.closed || !context.live.enabled || context.live.policy_revision != self.config.revision {
+            return if self.closed
+                || !context.live.enabled
+                || context.live.policy_revision != self.config.revision
+            {
                 LinkOutcome::Off
             } else {
                 LinkOutcome::Unavailable
@@ -286,7 +338,14 @@ impl State {
             || o.coverage != Coverage::Complete
             || !facts.complete
             || matches!(facts.list, ListResult::Conflict | ListResult::Unavailable)
-            || !matches!(o.kind, MessageKind::Text | MessageKind::Caption | MessageKind::EditedText | MessageKind::EditedCaption | MessageKind::Forwarded)
+            || !matches!(
+                o.kind,
+                MessageKind::Text
+                    | MessageKind::Caption
+                    | MessageKind::EditedText
+                    | MessageKind::EditedCaption
+                    | MessageKind::Forwarded
+            )
         {
             return LinkOutcome::Unavailable;
         }

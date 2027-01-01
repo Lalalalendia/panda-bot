@@ -72,8 +72,17 @@ pub struct Snapshot {
 
 impl Snapshot {
     pub(super) fn valid(self) -> bool {
-        self.effective == self.defaults.intersect(self.individual.map_or(Permissions::ALL, |i| i.allowed))
-            && !matches!(self.individual, Some(Individual { expiry: Expiry::Until(0), .. }))
+        self.effective
+            == self
+                .defaults
+                .intersect(self.individual.map_or(Permissions::ALL, |i| i.allowed))
+            && !matches!(
+                self.individual,
+                Some(Individual {
+                    expiry: Expiry::Until(0),
+                    ..
+                })
+            )
     }
 }
 
@@ -110,7 +119,9 @@ impl Live {
             && self.now < self.valid_until
             && self.permissions.valid()
             && match self.membership {
-                MemberState::Regular => self.permissions.individual.is_none() && self.owned_version.is_none(),
+                MemberState::Regular => {
+                    self.permissions.individual.is_none() && self.owned_version.is_none()
+                }
                 MemberState::Restricted => self.permissions.individual.is_some(),
                 _ => false,
             }
