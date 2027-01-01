@@ -1,5 +1,7 @@
 use super::{reviewer, Confirmed, Object, Participant, Problem, Violation};
-use crate::guard::policy::{authorize, AccessRequest, Capability, Community, Current, Grant, Subject};
+use crate::guard::policy::{
+    authorize, AccessRequest, Capability, Community, Current, Grant, Subject,
+};
 
 pub const MAX_WARNINGS: usize = 256;
 pub const MAX_LIFETIME: u64 = 365 * 86400;
@@ -28,10 +30,14 @@ pub struct WarningPolicy<'a> {
 
 impl WarningPolicy<'_> {
     fn valid(self, current: Current) -> bool {
-        self.community == current.community && self.revision == current.policy_revision
-            && !self.allowed.is_empty() && self.allowed.len() <= 4
+        self.community == current.community
+            && self.revision == current.policy_revision
+            && !self.allowed.is_empty()
+            && self.allowed.len() <= 4
             && (1..=MAX_LIFETIME).contains(&self.lifetime)
-            && self.threshold.is_none_or(|t| (2..=MAX_WARNINGS).contains(&t.count))
+            && self
+                .threshold
+                .is_none_or(|t| (2..=MAX_WARNINGS).contains(&t.count))
     }
 }
 
@@ -131,16 +137,27 @@ impl WarningLedger {
         if !community.valid() || !matches!(subject, Subject::User(id) if id > 0) {
             return Err(Problem::Scope);
         }
-        Ok(Self { community, subject, version: 0, updated_at: now, warnings: Vec::new(), reservation: None })
+        Ok(Self {
+            community,
+            subject,
+            version: 0,
+            updated_at: now,
+            warnings: Vec::new(),
+            reservation: None,
+        })
     }
 
-    pub fn version(&self) -> u64 { self.version }
+    pub fn version(&self) -> u64 {
+        self.version
+    }
 
     fn check(&self, current: Current) -> Result<(), Problem> {
         if current.community != self.community || current.policy_revision == 0 {
             return Err(Problem::Scope);
         }
-        if !current.connected { return Err(Problem::Authority); }
+        if !current.connected {
+            return Err(Problem::Authority);
+        }
         if current.now < self.updated_at || self.version == u64::MAX {
             return Err(Problem::Stale);
         }
@@ -155,7 +172,10 @@ impl WarningLedger {
     }
 
     fn count(&self, now: u64, revision: Option<u64>) -> usize {
-        self.warnings.iter().filter(|w| w.active(now) && revision.is_none_or(|r| w.policy_revision == r)).count()
+        self.warnings
+            .iter()
+            .filter(|w| w.active(now) && revision.is_none_or(|r| w.policy_revision == r))
+            .count()
     }
 
     fn summary(&self, current: Current) -> Summary {
@@ -174,16 +194,30 @@ impl WarningLedger {
         Ok(self.count(current.now, None))
     }
 
-    pub fn review(&self, current: Current, request: AccessRequest, grant: Grant<'_>) -> Result<(&[Warning], Summary), Problem> {
+    pub fn review(
+        &self,
+        current: Current,
+        request: AccessRequest,
+        grant: Grant<'_>,
+    ) -> Result<(&[Warning], Summary), Problem> {
         self.check(current)?;
         let actor = reviewer(current, request, grant)?;
-        if actor == self.subject { return Err(Problem::Authority); }
+        if actor == self.subject {
+            return Err(Problem::Authority);
+        }
         Ok((&self.warnings, self.summary(current)))
     }
 
     /// The caller loads the latest committed, unrevoked confirmation and
     /// atomically commits the new ledger version with the notification intent.
-    pub fn issue(&self, current: Current, request: AccessRequest, grant: Grant<'_>, proof: Confirmed, policy: WarningPolicy<'_>) -> Result<Self, Problem> {
+    pub fn issue(
+        &self,
+        current: Current,
+        request: AccessRequest,
+        grant: Grant<'_>,
+        proof: Confirmed,
+        policy: WarningPolicy<'_>,
+    ) -> Result<Self, Problem> {
         self.check(current)?;
         if request.capability != Capability::Warn || request.actor == self.subject {
             return Err(Problem::Authority);
@@ -192,21 +226,39 @@ impl WarningLedger {
         if !policy.valid(current) || !policy.allowed.contains(&proof.kind) {
             return Err(Problem::Config);
         }
-        if proof.object.community != self.community || proof.subject != self.subject
-            || proof.decision.policy_revision != current.policy_revision || proof.decision.at > current.now
+        if proof.object.community != self.community
+            || proof.subject != self.subject
+            || proof.decision.policy_revision != current.policy_revision
+            || proof.decision.at > current.now
             || proof.decision.reviewer == self.subject
         {
             return Err(Problem::Scope);
         }
-        if let Some(old) = self.warnings.iter().find(|w| w.decision_id == proof.decision.id || w.object == proof.object) {
-            return if old.decision_id == proof.decision.id && old.object == proof.object
-                && old.case_id == proof.case_id && old.object_revision == proof.revision
-                && old.reason_id == proof.decision.reason_id && old.kind == proof.kind
+        if let Some(old) = self
+            .warnings
+            .iter()
+            .find(|w| w.decision_id == proof.decision.id || w.object == proof.object)
+        {
+            return if old.decision_id == proof.decision.id
+                && old.object == proof.object
+                && old.case_id == proof.case_id
+                && old.object_revision == proof.revision
+                && old.reason_id == proof.decision.reason_id
+                && old.kind == proof.kind
                 && old.policy_revision == proof.decision.policy_revision
-            { Ok(self.clone()) } else { Err(Problem::Conflict) };
+            {
+                Ok(self.clone())
+            } else {
+                Err(Problem::Conflict)
+            };
         }
-        if self.warnings.len() >= MAX_WARNINGS { return Err(Problem::Capacity); }
-        let expires_at = current.now.checked_add(policy.lifetime).ok_or(Problem::Config)?;
+        if self.warnings.len() >= MAX_WARNINGS {
+            return Err(Problem::Capacity);
+        }
+        let expires_at = current
+            .now
+            .checked_add(policy.lifetime)
+            .ok_or(Problem::Config)?;
         let before = self.count(current.now, Some(current.policy_revision));
         let mut next = self.changed(current);
         next.reconcile_reservation(current);
@@ -224,8 +276,11 @@ impl WarningLedger {
             correction: None,
         });
         if let Some(threshold) = policy.threshold {
-            if before < threshold.count && before + 1 >= threshold.count
-                && next.reservation.is_none_or(|r| r.effect == Effect::Cancelled)
+            if before < threshold.count
+                && before + 1 >= threshold.count
+                && next
+                    .reservation
+                    .is_none_or(|r| r.effect == Effect::Cancelled)
             {
                 next.reservation = Some(Reservation {
                     decision_id: proof.decision.id,
@@ -240,17 +295,35 @@ impl WarningLedger {
     }
 
     /// Keep history; a correction never deletes or silently reissues a warning.
-    pub fn correct(&self, current: Current, request: AccessRequest, grant: Grant<'_>, decision_id: u64, correction: Correction) -> Result<Self, Problem> {
+    pub fn correct(
+        &self,
+        current: Current,
+        request: AccessRequest,
+        grant: Grant<'_>,
+        decision_id: u64,
+        correction: Correction,
+    ) -> Result<Self, Problem> {
         self.check(current)?;
         let actor = reviewer(current, request, grant)?;
-        if actor == self.subject || correction.reviewer != actor || correction.reason_id == 0
-            || correction.at != current.now || correction.policy_revision != current.policy_revision
+        if actor == self.subject
+            || correction.reviewer != actor
+            || correction.reason_id == 0
+            || correction.at != current.now
+            || correction.policy_revision != current.policy_revision
         {
             return Err(Problem::Authority);
         }
-        let index = self.warnings.iter().position(|w| w.decision_id == decision_id).ok_or(Problem::NotFound)?;
+        let index = self
+            .warnings
+            .iter()
+            .position(|w| w.decision_id == decision_id)
+            .ok_or(Problem::NotFound)?;
         if let Some(old) = self.warnings[index].correction {
-            return if old == correction { Ok(self.clone()) } else { Err(Problem::Conflict) };
+            return if old == correction {
+                Ok(self.clone())
+            } else {
+                Err(Problem::Conflict)
+            };
         }
         let mut next = self.changed(current);
         next.warnings[index].correction = Some(correction);
@@ -259,9 +332,16 @@ impl WarningLedger {
     }
 
     fn reconcile_reservation(&mut self, current: Current) {
-        let Some(mut r) = self.reservation else { return; };
-        let trigger_active = self.warnings.iter().any(|w| w.decision_id == r.decision_id && w.active(current.now));
-        if !current.enabled || current.policy_revision != r.policy_revision || !trigger_active
+        let Some(mut r) = self.reservation else {
+            return;
+        };
+        let trigger_active = self
+            .warnings
+            .iter()
+            .any(|w| w.decision_id == r.decision_id && w.active(current.now));
+        if !current.enabled
+            || current.policy_revision != r.policy_revision
+            || !trigger_active
             || self.count(current.now, Some(r.policy_revision)) < r.threshold.count
         {
             match r.effect {
@@ -286,17 +366,32 @@ impl WarningLedger {
 
     /// Record the correlated authoritative action state, not a command.
     /// No retries or new action IDs from an ambiguous external result.
-    pub fn record_effect(&self, current: Current, decision_id: u64, effect: Effect) -> Result<Self, Problem> {
+    pub fn record_effect(
+        &self,
+        current: Current,
+        decision_id: u64,
+        effect: Effect,
+    ) -> Result<Self, Problem> {
         self.check(current)?;
         let mut next = self.tick(current)?;
         let mut r = next.reservation.ok_or(Problem::NotFound)?;
-        if r.decision_id != decision_id { return Err(Problem::Conflict); }
-        if r.effect == effect { return Ok(next); }
-        if !matches!((r.effect, effect), (Effect::Pending, Effect::InFlight) | (Effect::InFlight, Effect::Confirmed | Effect::Unknown)) {
+        if r.decision_id != decision_id {
+            return Err(Problem::Conflict);
+        }
+        if r.effect == effect {
+            return Ok(next);
+        }
+        if !matches!(
+            (r.effect, effect),
+            (Effect::Pending, Effect::InFlight)
+                | (Effect::InFlight, Effect::Confirmed | Effect::Unknown)
+        ) {
             return Err(Problem::Conflict);
         }
         r.effect = effect;
-        if effect == Effect::Unknown { r.needs_review = true; }
+        if effect == Effect::Unknown {
+            r.needs_review = true;
+        }
         next.reservation = Some(r);
         next.version = self.version + 1;
         next.updated_at = current.now;

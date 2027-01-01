@@ -1,4 +1,6 @@
-use crate::guard::policy::{authorize, AccessError, AccessRequest, Capability, Community, Current, Grant, Subject};
+use crate::guard::policy::{
+    authorize, AccessError, AccessRequest, Capability, Community, Current, Grant, Subject,
+};
 
 pub const MAX_REPORTS: usize = 64;
 pub const MAX_REPORT_WINDOW: u64 = 86400;
@@ -28,16 +30,24 @@ pub enum Category {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Source {
     Unverified,
-    Observed { object: Object, revision: u64, author: Subject, evidence_id: u64 },
+    Observed {
+        object: Object,
+        revision: u64,
+        author: Subject,
+        evidence_id: u64,
+    },
 }
 
 impl Source {
     pub(super) fn valid(self, object: Object) -> bool {
         match self {
             Self::Unverified => true,
-            Self::Observed { object: observed, revision, author, evidence_id } => {
-                object == observed && revision > 0 && author.valid() && evidence_id > 0
-            }
+            Self::Observed {
+                object: observed,
+                revision,
+                author,
+                evidence_id,
+            } => object == observed && revision > 0 && author.valid() && evidence_id > 0,
         }
     }
 
@@ -61,9 +71,12 @@ pub struct ReviewEvidence {
 
 impl ReviewEvidence {
     pub(super) fn verified(self, object: Object, current: Current) -> bool {
-        self.complete && self.policy_revision == current.policy_revision
-            && self.observed_at <= current.now && current.now < self.valid_until
-            && matches!(self.source, Source::Observed { .. }) && self.source.valid(object)
+        self.complete
+            && self.policy_revision == current.policy_revision
+            && self.observed_at <= current.now
+            && current.now < self.valid_until
+            && matches!(self.source, Source::Observed { .. })
+            && self.source.valid(object)
     }
 }
 
@@ -91,10 +104,17 @@ impl Participant {
         if self.community != current.community {
             return Err(Problem::Scope);
         }
-        let Subject::User(id) = self.actor else { return Err(Problem::Authority); };
-        if !current.community.valid() || !current.connected || current.policy_revision == 0
-            || self.policy_revision != current.policy_revision || !self.verified || id == 0
-            || self.membership == Membership::Unverified || self.observed_at > current.now
+        let Subject::User(id) = self.actor else {
+            return Err(Problem::Authority);
+        };
+        if !current.community.valid()
+            || !current.connected
+            || current.policy_revision == 0
+            || self.policy_revision != current.policy_revision
+            || !self.verified
+            || id == 0
+            || self.membership == Membership::Unverified
+            || self.observed_at > current.now
             || current.now >= self.valid_until
         {
             return Err(Problem::Authority);
@@ -129,7 +149,9 @@ impl Config {
         if self.community != current.community || self.policy_revision != current.policy_revision {
             return Err(Problem::Scope);
         }
-        if !(1..=MAX_REPORT_WINDOW).contains(&self.rate_window) || !(1..=MAX_REPORTS).contains(&self.rate_limit) {
+        if !(1..=MAX_REPORT_WINDOW).contains(&self.rate_window)
+            || !(1..=MAX_REPORTS).contains(&self.rate_limit)
+        {
             return Err(Problem::Config);
         }
         if !current.enabled || !current.connected {
@@ -139,8 +161,12 @@ impl Config {
     }
 
     pub(super) fn rate(self, reporter: u64, current: Current, rate: Rate) -> Result<(), Problem> {
-        if rate.community != self.community || rate.reporter != reporter || rate.policy_revision != self.policy_revision
-            || rate.at != current.now || rate.window != self.rate_window || !rate.complete
+        if rate.community != self.community
+            || rate.reporter != reporter
+            || rate.policy_revision != self.policy_revision
+            || rate.at != current.now
+            || rate.window != self.rate_window
+            || !rate.complete
         {
             return Err(Problem::Coverage);
         }
@@ -200,7 +226,11 @@ pub enum Problem {
     NotFound,
 }
 
-pub(super) fn reviewer(current: Current, request: AccessRequest, grant: Grant<'_>) -> Result<Subject, Problem> {
+pub(super) fn reviewer(
+    current: Current,
+    request: AccessRequest,
+    grant: Grant<'_>,
+) -> Result<Subject, Problem> {
     if request.capability != Capability::ReviewReports {
         return Err(Problem::Authority);
     }
