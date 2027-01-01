@@ -204,3 +204,21 @@ fn invalid_snapshot_or_oversized_input_not_silently_truncated() {
     let rows = vec![message(1, Actor::Bot, 1); MAX_FACTS + 1];
     assert_eq!(build_report(key, access, &Batch { messages: &rows, ..batch(key) }, NOW), Err(Denial::OverBudget));
 }
+
+#[test]
+fn continuous_retention_cannot_follow_departure_in_same_episode() {
+    let (key, access) = fixture();
+    let rows = [member(1, 2, MembershipKind::Joined), member(1, 3, MembershipKind::Left)];
+    let fact = [RetentionFact { episode: 1, days: 7, state: RetentionState::Retained }];
+    assert_eq!(build_report(key, access, &Batch {
+        membership: &rows, retention: &fact, ..batch(key)
+    }, NOW), Err(Denial::ConflictingFact));
+    let joins = [member(1, 2, MembershipKind::Joined)];
+    let contradictory = [
+        RetentionFact { episode: 1, days: 1, state: RetentionState::Departed },
+        RetentionFact { episode: 1, days: 7, state: RetentionState::Retained },
+    ];
+    assert_eq!(build_report(key, access, &Batch {
+        membership: &joins, retention: &contradictory, ..batch(key)
+    }, NOW), Err(Denial::ConflictingFact));
+}

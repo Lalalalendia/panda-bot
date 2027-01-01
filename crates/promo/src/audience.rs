@@ -217,10 +217,16 @@ pub struct Report {
     pub retention: Option<Observed<[Cohort; 3]>>,
 }
 
+struct MembershipFacts {
+    flow: Flow,
+    joins: BTreeMap<u64, u64>,
+    leaves: BTreeMap<u64, u64>,
+}
+
 fn collect_membership(
     period: Period,
     rows: &[Membership],
-) -> Result<(Flow, BTreeMap<u64, u64>), Denial> {
+) -> Result<MembershipFacts, Denial> {
     let mut facts = BTreeMap::new();
     for &row in rows {
         if row.episode == 0 || !period.contains(row.at) {
@@ -233,6 +239,7 @@ fn collect_membership(
     }
     let mut flow = Flow::default();
     let mut joins = BTreeMap::new();
+    let mut leaves = BTreeMap::new();
     for ((episode, kind), at) in facts {
         match kind {
             MembershipKind::Joined => {
@@ -244,10 +251,11 @@ fn collect_membership(
                     return Err(Denial::ConflictingFact);
                 }
                 flow.leaves += 1;
+                leaves.insert(episode, at);
             }
         }
     }
-    Ok((flow, joins))
+    Ok(MembershipFacts { flow, joins, leaves })
 }
 
 fn collect_activity(period: Period, rows: &[Message]) -> Result<Activity, Denial> {
@@ -292,17 +300,23 @@ fn collect_activity(period: Period, rows: &[Message]) -> Result<Activity, Denial
 }
 
 fn collect_retention(
-    joins: &BTreeMap<u64, u64>,
+    membership: &MembershipFacts,
     rows: &[RetentionFact],
     now: u64,
 ) -> Result<[Cohort; 3], Denial> {
     let mut facts = BTreeMap::new();
     for &row in rows {
-        let joined = joins.get(&row.episode).ok_or(Denial::Invalid)?;
+        let joined = membership.joins.get(&row.episode).ok_or(Denial::Invalid)?;
         if !RETENTION_DAYS.contains(&row.days)
             || joined.checked_add(row.days * 86400).is_none_or(|due| due > now)
         {
             return Err(Denial::Invalid);
+        }
+        let due = joined.checked_add(row.days * 86400).ok_or(Denial::Invalid)?;
+        if row.state == RetentionState::Retained
+            && membership.leaves.get(&row.episode).is_some_and(|left| *left <= due)
+        {
+            return Err(Denial::ConflictingFact);
         }
         if facts
             .insert((row.episode, row.days), row.state)
@@ -312,7 +326,8 @@ fn collect_retention(
         }
     }
     let mut result = [Cohort::default(); 3];
-    for (&episode, &joined) in joins {
+    for (&episode, &joined) in &membership.joins {
+        let mut departed = false;
         for (index, days) in RETENTION_DAYS.into_iter().enumerate() {
             let cohort = &mut result[index];
             if joined.checked_add(days * 86400).is_none_or(|due| due > now) {
@@ -320,8 +335,12 @@ fn collect_retention(
                 continue;
             }
             match facts.get(&(episode, days)).copied().unwrap_or(RetentionState::Unknown) {
+                RetentionState::Retained if departed => return Err(Denial::ConflictingFact),
                 RetentionState::Retained => cohort.retained += 1,
-                RetentionState::Departed => cohort.departed += 1,
+                RetentionState::Departed => {
+                    departed = true;
+                    cohort.departed += 1;
+                }
                 RetentionState::Unknown => cohort.unknown += 1,
             }
         }
@@ -362,16 +381,16 @@ pub fn build_report(
     {
         return Err(Denial::Invalid);
     }
-    let (flow, joins) = collect_membership(key.period, batch.membership)?;
+    let membership = collect_membership(key.period, batch.membership)?;
     let activity = collect_activity(key.period, batch.messages)?;
-    let retention = collect_retention(&joins, batch.retention, batch.observed_at)?;
+    let retention = collect_retention(&membership, batch.retention, batch.observed_at)?;
     Ok(Report {
         start: batch.start,
         end: batch.end,
         net_change: batch.start.zip(batch.end).map(|(start, end)| {
             i128::from(end.members) - i128::from(start.members)
         }),
-        observed_flow: observed(flow, batch.membership_coverage),
+        observed_flow: observed(membership.flow, batch.membership_coverage),
         activity: observed(activity, batch.message_coverage),
         retention: observed(retention, batch.retention_coverage),
     })
