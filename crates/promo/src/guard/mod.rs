@@ -1,6 +1,8 @@
 //! Offline moderation decisions. This module never executes external actions.
 use panda_core::{Profile, Scope};
 
+pub mod policy;
+
 pub const MAX_SIGNALS: usize = 64;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
