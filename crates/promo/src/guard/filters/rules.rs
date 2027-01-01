@@ -1,4 +1,6 @@
-use super::super::policy::{authorize, AccessError, AccessRequest, Capability, Community, Current, Grant};
+use super::super::policy::{
+    authorize, AccessError, AccessRequest, Capability, Community, Current, Grant,
+};
 use super::super::scam::address::{host, Address};
 
 pub const MAX_RULES: usize = 48;
@@ -56,7 +58,8 @@ pub(super) enum Compiled {
 }
 
 fn child(host: &str, parent: &str) -> bool {
-    host.strip_suffix(parent).is_some_and(|prefix| prefix.ends_with('.'))
+    host.strip_suffix(parent)
+        .is_some_and(|prefix| prefix.ends_with('.'))
 }
 
 fn strict_host(value: &str) -> Option<String> {
@@ -72,7 +75,10 @@ pub(super) fn supported(address: &Address) -> bool {
 pub(super) fn word_boundary(c: char) -> bool {
     c.is_whitespace()
         || (c.is_ascii_punctuation() && c != '_')
-        || matches!(c, '«' | '»' | '“' | '”' | '‘' | '’' | '—' | '–' | '。' | '，' | '！' | '？')
+        || matches!(
+            c,
+            '«' | '»' | '“' | '”' | '‘' | '’' | '—' | '–' | '。' | '，' | '！' | '？'
+        )
 }
 
 pub(super) fn matches_at(text: &str, start: usize, pattern: &str, mode: WordMode) -> bool {
@@ -88,7 +94,10 @@ pub(super) fn matches_at(text: &str, start: usize, pattern: &str, mode: WordMode
     text.get(..start)
         .and_then(|prefix| prefix.chars().next_back())
         .is_none_or(word_boundary)
-        && tail.get(pattern.len()..).and_then(|suffix| suffix.chars().next()).is_none_or(word_boundary)
+        && tail
+            .get(pattern.len()..)
+            .and_then(|suffix| suffix.chars().next())
+            .is_none_or(word_boundary)
 }
 
 impl Compiled {
@@ -140,16 +149,23 @@ impl Compiled {
             (Self::Url(url), _) => deny.matches_link(url),
             (Self::Host(name), Self::Domain(parent)) => name == parent || child(name, parent),
             (Self::Host(name), Self::Subdomains(parent)) => child(name, parent),
-            (Self::Domain(name), Self::Domain(parent) | Self::Subdomains(parent)) => child(name, parent),
+            (Self::Domain(name), Self::Domain(parent) | Self::Subdomains(parent)) => {
+                child(name, parent)
+            }
             (Self::Subdomains(name), Self::Domain(parent)) => name == parent || child(name, parent),
             (Self::Subdomains(name), Self::Subdomains(parent)) => child(name, parent),
             (
                 Self::Word { text, mode },
-                Self::Word { text: denied, mode: denied_mode },
+                Self::Word {
+                    text: denied,
+                    mode: denied_mode,
+                },
             ) => {
                 mode == denied_mode
                     && text.len() > denied.len()
-                    && text.char_indices().any(|(start, _)| matches_at(text, start, denied, *mode))
+                    && text
+                        .char_indices()
+                        .any(|(start, _)| matches_at(text, start, denied, *mode))
             }
             _ => false,
         }
@@ -190,17 +206,27 @@ impl Rules {
                 return Err(ConfigError::DuplicateId);
             }
             let pattern = Compiled::new(rule.pattern).ok_or(ConfigError::InvalidRule)?;
-            entries.push(CompiledRule { id: rule.id, effect: rule.effect, pattern });
+            entries.push(CompiledRule {
+                id: rule.id,
+                effect: rule.effect,
+                pattern,
+            });
         }
         for rule in &entries {
             if let Effect::Except(id) = rule.effect {
-                if !entries.iter().any(|r| r.id == id && r.effect == Effect::Deny && rule.pattern.narrower_than(&r.pattern)) {
+                if !entries.iter().any(|r| {
+                    r.id == id && r.effect == Effect::Deny && rule.pattern.narrower_than(&r.pattern)
+                }) {
                     return Err(ConfigError::Conflict);
                 }
             }
         }
         entries.sort_unstable_by_key(|r| r.id);
-        Ok(Self { community, revision, entries })
+        Ok(Self {
+            community,
+            revision,
+            entries,
+        })
     }
 
     /// Preview a proposed revision with current configuration permission.

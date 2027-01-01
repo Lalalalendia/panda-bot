@@ -45,7 +45,10 @@ pub struct Assessment {
 
 impl Assessment {
     fn empty(status: Status) -> Self {
-        Self { status, signals: Vec::new() }
+        Self {
+            status,
+            signals: Vec::new(),
+        }
     }
 
     pub fn complete(&self) -> bool {
@@ -81,8 +84,16 @@ fn word_findings(
     // coordinate system as their referenced deny, checked at compilation.
     let mut hits = Vec::with_capacity(rules.entries.len());
     for rule in &rules.entries {
-        if let Compiled::Word { text: pattern, mode } = &rule.pattern {
-            let input = if *mode == WordMode::FoldedWord { &folded } else { text };
+        if let Compiled::Word {
+            text: pattern,
+            mode,
+        } = &rule.pattern
+        {
+            let input = if *mode == WordMode::FoldedWord {
+                &folded
+            } else {
+                text
+            };
             hits.push((rule, ranges(input, pattern, *mode)?));
         }
     }
@@ -120,7 +131,10 @@ pub fn assess(
     facts: Facts<'_>,
 ) -> Assessment {
     let message = observation.key.message;
-    let community = Community { scope: message.scope, chat_id: message.chat_id };
+    let community = Community {
+        scope: message.scope,
+        chat_id: message.chat_id,
+    };
     if !community.valid()
         || community != rules.community
         || policy.scope != message.scope
@@ -149,7 +163,10 @@ pub fn assess(
     if authority.actor_status != ActorStatus::VerifiedRegularUser
         || !matches!(observation.sender, Sender::User(id) if id > 0)
         || observation.coverage != Coverage::Complete
-        || matches!(observation.kind, MessageKind::Unsupported | MessageKind::Album)
+        || matches!(
+            observation.kind,
+            MessageKind::Unsupported | MessageKind::Album
+        )
         || !facts.complete
         || matches!(facts.list, ListResult::Conflict | ListResult::Unavailable)
     {
@@ -177,7 +194,11 @@ pub fn assess(
             if !exempt {
                 findings.insert(Finding {
                     reason: Reason::ProhibitedLink,
-                    evidence: if original { Evidence::ExplicitRule(rule.id) } else { Evidence::Heuristic },
+                    evidence: if original {
+                        Evidence::ExplicitRule(rule.id)
+                    } else {
+                        Evidence::Heuristic
+                    },
                 });
             }
         }
@@ -186,10 +207,13 @@ pub fn assess(
         partial = true;
     }
     if partial {
-        findings = findings.into_iter().map(|finding| Finding {
-            reason: finding.reason,
-            evidence: Evidence::Heuristic,
-        }).collect();
+        findings = findings
+            .into_iter()
+            .map(|finding| Finding {
+                reason: finding.reason,
+                evidence: Evidence::Heuristic,
+            })
+            .collect();
     }
     Assessment {
         status: if partial {
@@ -199,11 +223,14 @@ pub fn assess(
         } else {
             Status::Matched
         },
-        signals: findings.into_iter().map(|finding| Signal {
-            observation: observation.key,
-            policy_revision: policy.revision,
-            finding,
-        }).collect(),
+        signals: findings
+            .into_iter()
+            .map(|finding| Signal {
+                observation: observation.key,
+                policy_revision: policy.revision,
+                finding,
+            })
+            .collect(),
     }
 }
 

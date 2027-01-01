@@ -19,10 +19,7 @@ pub struct Entity<'a> {
     pub kind: EntityKind<'a>,
 }
 
-pub(super) fn targets<'a>(
-    text: &'a str,
-    entities: &[Entity<'a>],
-) -> Result<Vec<&'a str>, ()> {
+pub(super) fn targets<'a>(text: &'a str, entities: &[Entity<'a>]) -> Result<Vec<&'a str>, ()> {
     if text.len() > MAX_TEXT_BYTES || entities.len() > MAX_ENTITIES {
         return Err(());
     }
