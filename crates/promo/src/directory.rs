@@ -183,7 +183,9 @@ fn slug_valid(value: &str) -> bool {
         && !value.starts_with('-')
         && !value.ends_with('-')
         && !["new", "search", "settings", "admin", "api"].contains(&value)
-        && value.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
 pub(crate) struct Eligible<'a> {
@@ -256,18 +258,26 @@ pub(crate) fn eligible<'a>(row: &'a Row<'a>, now: u64) -> Result<Option<Eligible
             && book.visibility == Visibility::PublicBasic
             && fresh(book.observed_at, book.valid_until, now)
         {
-            if book.revision == 0 || !valid_text(book.title) || book.title.trim().is_empty()
+            if book.revision == 0
+                || !valid_text(book.title)
+                || book.title.trim().is_empty()
                 || book.title.chars().count() > 256
             {
                 return Err(Denial::Invalid);
             }
-            books.push(BookCard { id: book.id, title: book.title.to_owned() });
+            books.push(BookCard {
+                id: book.id,
+                title: book.title.to_owned(),
+            });
         }
     }
-    let members = entry.members.filter(|value| {
-        value.scope == snapshot.scope
-            && fresh(value.as_of, value.valid_until, now)
-    }).map(|value| MemberCount { members: value.members, as_of: value.as_of });
+    let members = entry
+        .members
+        .filter(|value| value.scope == snapshot.scope && fresh(value.as_of, value.valid_until, now))
+        .map(|value| MemberCount {
+            members: value.members,
+            as_of: value.as_of,
+        });
     Ok(Some(Eligible {
         card: Card {
             id: entry.id,
@@ -332,8 +342,11 @@ pub struct QueryKey {
 
 impl QueryKey {
     pub(crate) fn valid(self) -> bool {
-        self.environment > 0 && self.registry_generation > 0 && self.taxonomy_revision > 0
-            && self.query_id > 0 && self.filter.valid()
+        self.environment > 0
+            && self.registry_generation > 0
+            && self.taxonomy_revision > 0
+            && self.query_id > 0
+            && self.filter.valid()
     }
 }
 
@@ -370,7 +383,12 @@ pub(crate) fn verified_batch<'a>(
     if batch.rows.len() > MAX_ROWS {
         return Err(Denial::Incomplete);
     }
-    if key != batch.key || batch.rows.iter().any(|row| row.entry.snapshot.scope.environment != key.environment) {
+    if key != batch.key
+        || batch
+            .rows
+            .iter()
+            .any(|row| row.entry.snapshot.scope.environment != key.environment)
+    {
         return Err(Denial::WrongScope);
     }
     if !fresh(batch.observed_at, batch.valid_until, now) {
@@ -405,9 +423,16 @@ pub fn page(
     values.retain(|value| value.card.id > after_id);
     values.sort_by_key(|value| value.card.id);
     let more = values.len() > limit;
-    let cards: Vec<_> = values.into_iter().take(limit).map(|value| value.card).collect();
+    let cards: Vec<_> = values
+        .into_iter()
+        .take(limit)
+        .map(|value| value.card)
+        .collect();
     let next = if more {
-        cards.last().map(|card| Cursor { key, after_id: card.id })
+        cards.last().map(|card| Cursor {
+            key,
+            after_id: card.id,
+        })
     } else {
         None
     };

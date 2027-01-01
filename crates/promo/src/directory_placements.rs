@@ -5,7 +5,9 @@ use crate::{
     attribution::{resolve_campaign, CampaignId, ResolveProof, Target, TargetProof},
     audience::fresh,
     book_card::PublicOrigin,
-    directory::{eligible, verified_batch, Batch, Card, Denial, QueryKey, Row, Taxonomy, MAX_PAGE, MAX_ROWS},
+    directory::{
+        eligible, verified_batch, Batch, Card, Denial, QueryKey, Row, Taxonomy, MAX_PAGE, MAX_ROWS,
+    },
 };
 use std::collections::BTreeMap;
 
@@ -100,7 +102,10 @@ fn matches_context(card: &Card, taxonomy: Taxonomy<'_>) -> usize {
 }
 
 fn check_page(key: PageKey, context: &PageContext<'_>, now: u64) -> Result<(), Denial> {
-    if !key.directory.valid() || !key.subject.valid() || key.subject_revision == 0 || key.viewer_policy_revision == 0
+    if !key.directory.valid()
+        || !key.subject.valid()
+        || key.subject_revision == 0
+        || key.viewer_policy_revision == 0
         || !context.taxonomy.valid()
     {
         return Err(Denial::Invalid);
@@ -143,7 +148,11 @@ pub fn recommendations(
     }
     let mut candidates = BTreeMap::new();
     for candidate in placement.candidates {
-        if candidate.community_id == 0 || candidates.insert(candidate.community_id, candidate).is_some() {
+        if candidate.community_id == 0
+            || candidates
+                .insert(candidate.community_id, candidate)
+                .is_some()
+        {
             return Err(Denial::ConflictingFact);
         }
     }
@@ -170,13 +179,26 @@ pub fn recommendations(
         if !explicit && matches == 0 {
             continue;
         }
-        values.push((!explicit, std::cmp::Reverse(matches), value.card.id, Placement {
-            card: value.card,
-            kind: if explicit { PlacementKind::Explicit } else { PlacementKind::Contextual },
-        }));
+        values.push((
+            !explicit,
+            std::cmp::Reverse(matches),
+            value.card.id,
+            Placement {
+                card: value.card,
+                kind: if explicit {
+                    PlacementKind::Explicit
+                } else {
+                    PlacementKind::Contextual
+                },
+            },
+        ));
     }
     values.sort_by_key(|(contextual, score, id, _)| (*contextual, *score, *id));
-    Ok(values.into_iter().take(limit).map(|(_, _, _, value)| value).collect())
+    Ok(values
+        .into_iter()
+        .take(limit)
+        .map(|(_, _, _, value)| value)
+        .collect())
 }
 
 /// Trusted current placement proof. The public route must resolve an opaque
