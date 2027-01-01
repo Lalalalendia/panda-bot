@@ -147,7 +147,10 @@ fn deny_host_is_exact_and_url_preserves_case_port_query_and_scheme() -> Result<(
         let links = [link(target)];
         let result = assess(&rules, o, p, a, facts(o, &links));
         assert_eq!(result.indicators, vec![Indicator::DeniedAddress(id)]);
-        assert_eq!(result.signals[0].finding.evidence, Evidence::ExplicitRule(id));
+        assert_eq!(
+            result.signals[0].finding.evidence,
+            Evidence::ExplicitRule(id)
+        );
         assert_eq!(
             decide(o, p, a, &result.signals).disposition,
             Disposition::Review
@@ -189,7 +192,11 @@ fn deceptive_anchor_and_exact_full_url_are_distinguished() -> Result<(), ConfigE
 fn similar_host_only_compares_against_explicit_official_hosts() -> Result<(), ConfigError> {
     let (o, p, a, c) = fixture();
     let rules = compile(c)?;
-    for target in ["https://bo0k.example", "https://bok.example", "https://boook.example"] {
+    for target in [
+        "https://bo0k.example",
+        "https://bok.example",
+        "https://boook.example",
+    ] {
         let links = [link(target)];
         let result = assess(&rules, o, p, a, facts(o, &links));
         // Short names below the configured comparison length are not scored.
@@ -456,7 +463,10 @@ fn input_and_config_bounds_do_not_produce_evidence() -> Result<(), ConfigError> 
     );
     let oversized = format!("https://fraud.example/{}", "x".repeat(MAX_URL_BYTES));
     let links = [link(&oversized)];
-    assert_eq!(assess(&rules, o, p, a, facts(o, &links)).status, Status::Partial);
+    assert_eq!(
+        assess(&rules, o, p, a, facts(o, &links)).status,
+        Status::Partial
+    );
     let rule = Rule {
         id: 1,
         pattern: Match::Host("fraud.example"),
@@ -476,7 +486,14 @@ fn input_and_config_bounds_do_not_produce_evidence() -> Result<(), ConfigError> 
 #[test]
 fn copied_handle_validator_does_not_infer_identity_from_arbitrary_names() {
     assert_eq!(account_key("@Book_Admin").as_deref(), Some("book_admin"));
-    for handle in ["@@Book_Admin", "ab", "1admin", "book admin", "книга", "book-admin"] {
+    for handle in [
+        "@@Book_Admin",
+        "ab",
+        "1admin",
+        "book admin",
+        "книга",
+        "book-admin",
+    ] {
         assert!(account_key(handle).is_none());
     }
 }

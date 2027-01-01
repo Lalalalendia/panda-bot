@@ -26,12 +26,19 @@ pub(super) fn host(value: &str) -> Option<String> {
         (1..=63).contains(&label.len())
             && !label.starts_with('-')
             && !label.ends_with('-')
-            && label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            && label
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-')
     }) {
         return None;
     }
     // Numeric/ambiguous IP spellings are outside this DNS-only grammar.
-    if !labels.next_back()?.as_bytes().first()?.is_ascii_alphabetic() {
+    if !labels
+        .next_back()?
+        .as_bytes()
+        .first()?
+        .is_ascii_alphabetic()
+    {
         return None;
     }
     Some(value.to_ascii_lowercase())
@@ -46,9 +53,15 @@ fn valid_suffix(value: &str) -> bool {
             {
                 return false;
             }
+        } else if !(b.is_ascii_alphanumeric() || b"-._~:/?#[]@!            {
+                return false;
+            }
         } else if !(b.is_ascii_alphanumeric()
             || b"-._~:/?#[]@!$&'()*+,;=".contains(&b))
         {
+            return false;
+        }
+    }'()*+,;=".contains(&b)) {
             return false;
         }
     }

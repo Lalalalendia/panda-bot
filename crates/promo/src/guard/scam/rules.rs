@@ -125,7 +125,9 @@ impl Rules {
             }
             let handle = account_key(account.handle).ok_or(ConfigError::InvalidRule)?;
             if compiled.iter().any(|r| r.id == account.id)
-                || identities.iter().any(|r| r.id == account.id || r.handle == handle)
+                || identities
+                    .iter()
+                    .any(|r| r.id == account.id || r.handle == handle)
             {
                 return Err(ConfigError::DuplicateId);
             }

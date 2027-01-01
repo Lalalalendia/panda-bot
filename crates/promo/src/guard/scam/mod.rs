@@ -152,7 +152,10 @@ pub fn assess(
     };
     if authority.actor_status == ActorStatus::Uncertain
         || observation.coverage != Coverage::Complete
-        || matches!(observation.kind, MessageKind::Unsupported | MessageKind::Album)
+        || matches!(
+            observation.kind,
+            MessageKind::Unsupported | MessageKind::Album
+        )
         || !facts.complete
         || facts.origin == Origin::Unknown
         || facts.links.len() > MAX_LINKS
