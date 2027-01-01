@@ -33,6 +33,10 @@ impl PublicOrigin {
         Some(Self(value.to_owned()))
     }
 
+    pub(crate) fn origin(&self) -> &str {
+        &self.0
+    }
+
     pub(crate) fn book_url(&self, id: u64) -> String {
         format!("{}/books/{id}", self.0)
     }
