@@ -72,15 +72,13 @@ impl From<crate::showcase::Denial> for Denial {
 /// Parse only an explicit command. Bare commands are allowed only when the
 /// dispatcher has independently resolved that this bot is the target.
 /// bot_name comes from the authenticated bot identity, without '@'.
-pub fn parse(
-    raw: &str,
-    bot_name: &str,
-    allow_bare: bool,
-) -> Result<Command, Denial> {
+pub fn parse(raw: &str, bot_name: &str, allow_bare: bool) -> Result<Command, Denial> {
     if raw.len() > MAX_COMMAND_BYTES
         || raw.chars().any(char::is_control)
         || bot_name.is_empty()
-        || !bot_name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        || !bot_name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
     {
         return Err(Denial::InvalidCommand);
     }
@@ -353,9 +351,9 @@ impl Session {
         check(snapshot, &self.command, self.key, proof, now)?;
         let (update_id, target) = resolve_interaction(self.key, action, interaction, now)?;
         let body = match action {
-            Action::Page(cursor) if self.command != Command::Random => ReplyBody::Page(
-                self.showcase.page(snapshot, &proof.access, cursor, now)?,
-            ),
+            Action::Page(cursor) if self.command != Command::Random => {
+                ReplyBody::Page(self.showcase.page(snapshot, &proof.access, cursor, now)?)
+            }
             Action::Random { previous } if self.command == Command::Random => {
                 let books = self.showcase.eligible_books(snapshot, &proof.access, now)?;
                 ReplyBody::Random(random_book(books, previous, &mut entropy)?)

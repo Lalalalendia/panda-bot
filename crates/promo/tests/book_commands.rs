@@ -131,10 +131,7 @@ fn explicit_commands_and_search_bounds() {
         Ok(Command::Random)
     );
     assert_eq!(parse("/new", "pandabot", true), Ok(Command::New));
-    assert_eq!(
-        parse("/new", "pandabot", false),
-        Err(Denial::WrongContext)
-    );
+    assert_eq!(parse("/new", "pandabot", false), Err(Denial::WrongContext));
     assert_eq!(
         parse("/books@otherbot", "pandabot", true),
         Err(Denial::WrongContext)
@@ -314,7 +311,10 @@ fn empty_scope_and_single_book_need_no_entropy() -> Result<(), Denial> {
         let ReplyBody::Random(book) = reply.body() else {
             return Err(Denial::WrongAction);
         };
-        assert_eq!(book.map(|value| value.book_id), (rows[0].book_id == 2).then_some(2));
+        assert_eq!(
+            book.map(|value| value.book_id),
+            (rows[0].book_id == 2).then_some(2)
+        );
     }
     assert_eq!(draws, 0);
     Ok(())
@@ -388,7 +388,9 @@ fn random_requires_complete_distinct_bounded_set() {
     let auth = proof(&command, access);
     assert_eq!(
         session(&state, &auth, &[row(1), row(1)]),
-        Err(Denial::Showcase(panda_promo::showcase::Denial::InvalidSource))
+        Err(Denial::Showcase(
+            panda_promo::showcase::Denial::InvalidSource
+        ))
     );
     let oversized = vec![row(1); MAX_BATCH + 1];
     assert_eq!(
@@ -435,7 +437,14 @@ fn callbacks_require_exact_actor_action_owned_message_and_unused_state() -> Resu
         },
     ] {
         assert_eq!(
-            view.plan_reply(&state, &auth, action, Interaction::Callback(changed), NOW, || 0),
+            view.plan_reply(
+                &state,
+                &auth,
+                action,
+                Interaction::Callback(changed),
+                NOW,
+                || 0
+            ),
             Err(Denial::InvalidCallback)
         );
     }
@@ -481,7 +490,8 @@ fn hidden_after_random_selection_or_wrong_book_never_renders() -> Result<(), Den
         NOW,
         || 0,
     )?;
-    let origin = PublicOrigin::from_config("https://books.example").ok_or(Denial::CardUnavailable)?;
+    let origin =
+        PublicOrigin::from_config("https://books.example").ok_or(Denial::CardUnavailable)?;
     let book = PublicBook {
         id: 1,
         revision: 2,
