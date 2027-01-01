@@ -100,21 +100,16 @@ pub enum ResultView {
     Observed(Aggregate),
 }
 
-fn set(rows: &[Observation]) -> Result<BTreeSet<[u8; 16]>, Denial> {
+fn set(rows: &[Observation], excluded: &BTreeSet<[u8; 16]>) -> Result<BTreeSet<[u8; 16]>, Denial> {
     let mut eligible = BTreeSet::new();
-    let mut excluded = BTreeSet::new();
     for row in rows {
         if row.pseudonym == [0; 16] {
             return Err(Denial::Invalid);
         }
-        if row.consent_current && row.verified_link_if_required {
+        if !excluded.contains(&row.pseudonym) {
             eligible.insert(row.pseudonym);
-        } else {
-            excluded.insert(row.pseudonym);
         }
     }
-    // A withdrawn or unverified observation cannot survive duplicate input.
-    eligible.retain(|subject| !excluded.contains(subject));
     Ok(eligible)
 }
 
@@ -174,8 +169,14 @@ pub fn compare(
     {
         return Ok(ResultView::Unavailable);
     }
-    let a = set(left.subjects)?;
-    let b = set(right.subjects)?;
+    // A withdrawn or unverified comparison subject cannot leak into a
+    // side-only cell through an otherwise valid observation on the other side.
+    let excluded: BTreeSet<_> = left.subjects.iter().chain(right.subjects)
+        .filter(|row| !row.consent_current || !row.verified_link_if_required)
+        .map(|row| row.pseudonym)
+        .collect();
+    let a = set(left.subjects, &excluded)?;
+    let b = set(right.subjects, &excluded)?;
     let common = a.intersection(&b).count() as u64;
     let left_observed = a.len() as u64;
     let right_observed = b.len() as u64;
