@@ -194,7 +194,11 @@ pub fn build_report(
         return Err(Denial::OverBudget);
     }
     if !batch.canonical_ledger_verified || batch.coverage == Coverage::Unavailable {
-        return if batch.rows.is_empty() { Ok(None) } else { Err(Denial::Invalid) };
+        return if batch.rows.is_empty() {
+            Ok(None)
+        } else {
+            Err(Denial::Invalid)
+        };
     }
     let mut unique = BTreeMap::new();
     for &row in batch.rows {
@@ -222,7 +226,10 @@ pub fn build_report(
                 }
                 add_attempt(&mut report.sanctions, outcome);
             }
-            Fact::Hit { incident_id, reason_id } => {
+            Fact::Hit {
+                incident_id,
+                reason_id,
+            } => {
                 if incident_id == 0 || reason_id == 0 {
                     return Err(Denial::Invalid);
                 }
@@ -233,6 +240,13 @@ pub fn build_report(
             Fact::Event(kind) => *report.events.entry(kind).or_default() += 1,
         }
     }
-    report.distinct_hit_incidents = hits.iter().map(|(incident, _)| *incident).collect::<BTreeSet<_>>().len() as u64;
-    Ok(Some(Observed { value: report, coverage: batch.coverage }))
+    report.distinct_hit_incidents = hits
+        .iter()
+        .map(|(incident, _)| *incident)
+        .collect::<BTreeSet<_>>()
+        .len() as u64;
+    Ok(Some(Observed {
+        value: report,
+        coverage: batch.coverage,
+    }))
 }

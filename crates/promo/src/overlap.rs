@@ -134,8 +134,11 @@ pub fn compare(
     {
         return Err(Denial::Invalid);
     }
-    if access.key != key || left.key != key || right.key != key
-        || left.entity != key.left || right.entity != key.right
+    if access.key != key
+        || left.key != key
+        || right.key != key
+        || left.entity != key.left
+        || right.entity != key.right
     {
         return Err(Denial::WrongScope);
     }
@@ -171,7 +174,10 @@ pub fn compare(
     }
     // A withdrawn or unverified comparison subject cannot leak into a
     // side-only cell through an otherwise valid observation on the other side.
-    let excluded: BTreeSet<_> = left.subjects.iter().chain(right.subjects)
+    let excluded: BTreeSet<_> = left
+        .subjects
+        .iter()
+        .chain(right.subjects)
         .filter(|row| !row.consent_current || !row.verified_link_if_required)
         .map(|row| row.pseudonym)
         .collect();
@@ -182,7 +188,10 @@ pub fn compare(
     let right_observed = b.len() as u64;
     let left_only = left_observed - common;
     let right_only = right_observed - common;
-    if [common, left_only, right_only].into_iter().any(|cell| cell < access.minimum_cell) {
+    if [common, left_only, right_only]
+        .into_iter()
+        .any(|cell| cell < access.minimum_cell)
+    {
         return Ok(ResultView::Suppressed);
     }
     Ok(ResultView::Observed(Aggregate {
@@ -191,8 +200,17 @@ pub fn compare(
         intersection: common,
         left_only,
         right_only,
-        jaccard: Fraction { numerator: common, denominator: left_only + common + right_only },
-        left_overlap: Fraction { numerator: common, denominator: left_observed },
-        right_overlap: Fraction { numerator: common, denominator: right_observed },
+        jaccard: Fraction {
+            numerator: common,
+            denominator: left_only + common + right_only,
+        },
+        left_overlap: Fraction {
+            numerator: common,
+            denominator: left_observed,
+        },
+        right_overlap: Fraction {
+            numerator: common,
+            denominator: right_observed,
+        },
     }))
 }

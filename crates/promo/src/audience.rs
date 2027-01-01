@@ -223,10 +223,7 @@ struct MembershipFacts {
     leaves: BTreeMap<u64, u64>,
 }
 
-fn collect_membership(
-    period: Period,
-    rows: &[Membership],
-) -> Result<MembershipFacts, Denial> {
+fn collect_membership(period: Period, rows: &[Membership]) -> Result<MembershipFacts, Denial> {
     let mut facts = BTreeMap::new();
     for &row in rows {
         if row.episode == 0 || !period.contains(row.at) {
@@ -255,7 +252,11 @@ fn collect_membership(
             }
         }
     }
-    Ok(MembershipFacts { flow, joins, leaves })
+    Ok(MembershipFacts {
+        flow,
+        joins,
+        leaves,
+    })
 }
 
 fn collect_activity(period: Period, rows: &[Message]) -> Result<Activity, Denial> {
@@ -308,13 +309,20 @@ fn collect_retention(
     for &row in rows {
         let joined = membership.joins.get(&row.episode).ok_or(Denial::Invalid)?;
         if !RETENTION_DAYS.contains(&row.days)
-            || joined.checked_add(row.days * 86400).is_none_or(|due| due > now)
+            || joined
+                .checked_add(row.days * 86400)
+                .is_none_or(|due| due > now)
         {
             return Err(Denial::Invalid);
         }
-        let due = joined.checked_add(row.days * 86400).ok_or(Denial::Invalid)?;
+        let due = joined
+            .checked_add(row.days * 86400)
+            .ok_or(Denial::Invalid)?;
         if row.state == RetentionState::Retained
-            && membership.leaves.get(&row.episode).is_some_and(|left| *left <= due)
+            && membership
+                .leaves
+                .get(&row.episode)
+                .is_some_and(|left| *left <= due)
         {
             return Err(Denial::ConflictingFact);
         }
@@ -334,7 +342,11 @@ fn collect_retention(
                 cohort.immature += 1;
                 continue;
             }
-            match facts.get(&(episode, days)).copied().unwrap_or(RetentionState::Unknown) {
+            match facts
+                .get(&(episode, days))
+                .copied()
+                .unwrap_or(RetentionState::Unknown)
+            {
                 RetentionState::Retained if departed => return Err(Denial::ConflictingFact),
                 RetentionState::Retained => cohort.retained += 1,
                 RetentionState::Departed => {
@@ -387,9 +399,10 @@ pub fn build_report(
     Ok(Report {
         start: batch.start,
         end: batch.end,
-        net_change: batch.start.zip(batch.end).map(|(start, end)| {
-            i128::from(end.members) - i128::from(start.members)
-        }),
+        net_change: batch
+            .start
+            .zip(batch.end)
+            .map(|(start, end)| i128::from(end.members) - i128::from(start.members)),
         observed_flow: observed(membership.flow, batch.membership_coverage),
         activity: observed(activity, batch.message_coverage),
         retention: observed(retention, batch.retention_coverage),
