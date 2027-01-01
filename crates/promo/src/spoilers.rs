@@ -172,6 +172,9 @@ pub fn prepare_private(input: PrivateInput<'_>, now: u64) -> Result<Masked<'_>, 
     {
         return Err(Denial::Invalid);
     }
+    if input.spans.len() > MAX_ENTITIES {
+        return Err(Denial::InvalidEntities);
+    }
     let boundaries = boundaries(input.text);
     let total = boundaries.last().copied().unwrap_or(0);
     let spans = if input.spans.is_empty() && total > 0 {

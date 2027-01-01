@@ -311,6 +311,18 @@ pub fn prepare_preview(
     card: &CardPreview,
     now: u64,
 ) -> Result<Preview, Denial> {
+    if request.key.purpose == Purpose::WeekBook {
+        return Err(Denial::Invalid);
+    }
+    prepare_preview_inner(policy, request, card, now)
+}
+
+pub(crate) fn prepare_preview_inner(
+    policy: &Policy,
+    request: Request,
+    card: &CardPreview,
+    now: u64,
+) -> Result<Preview, Denial> {
     check_policy(policy, request, now)?;
     if card.bot_id() != request.key.scope.bot_id
         || card.book_id() != request.book_id
@@ -343,6 +355,20 @@ pub fn prepare_preview(
 /// F53 preview and use a durable unique key with a transactional CAS.
 /// A deferred/rejected/unknown attempt is never replaced with a new intent.
 pub fn plan_enqueue(
+    policy: &Policy,
+    approved: &Preview,
+    fresh: &Preview,
+    authority: &Authority,
+    existing: Option<ExistingIntent>,
+    now: u64,
+) -> Result<IntentPlan, Denial> {
+    if fresh.request.key.purpose == Purpose::WeekBook {
+        return Err(Denial::Invalid);
+    }
+    plan_enqueue_inner(policy, approved, fresh, authority, existing, now)
+}
+
+pub(crate) fn plan_enqueue_inner(
     policy: &Policy,
     approved: &Preview,
     fresh: &Preview,

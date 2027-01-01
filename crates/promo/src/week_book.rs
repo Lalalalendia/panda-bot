@@ -3,7 +3,7 @@
 
 use crate::{
     autopost::{
-        plan_enqueue, prepare_preview, Authority, ExistingIntent, IntentPlan, Policy, PostKey,
+        plan_enqueue_inner, prepare_preview_inner, Authority, ExistingIntent, IntentPlan, Policy, PostKey,
         Preview, Purpose, Request, Source, Trigger, Window,
     },
     book_card::CardPreview,
@@ -254,7 +254,7 @@ pub fn prepare_post(
     };
     Ok(WeekPreview {
         placement,
-        preview: prepare_preview(policy, request, card, now)?,
+        preview: prepare_preview_inner(policy, request, card, now)?,
         valid_until: current.valid_until,
     })
 }
@@ -286,7 +286,7 @@ pub fn plan_post(
     if approved.placement != fresh.placement || authority.placement != fresh.placement {
         return Err(Denial::PreviewChanged);
     }
-    Ok(plan_enqueue(
+    Ok(plan_enqueue_inner(
         policy,
         &approved.preview,
         &fresh.preview,
