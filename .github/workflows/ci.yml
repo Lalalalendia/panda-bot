@@ -44,10 +44,3 @@ jobs:
             [[ "$output" == "panda-$profile "*' offline' ]]
             if target/debug/panda-"$profile" --live; then exit 1; fi
           done
-      - name: Diagnose stale lockfile (read-only)
-        if: failure()
-        run: |
-          cargo update --workspace
-          echo PANDA_LOCK_BEGIN
-          cat Cargo.lock
-          echo PANDA_LOCK_END
