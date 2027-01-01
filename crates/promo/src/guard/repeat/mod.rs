@@ -8,7 +8,9 @@ pub use types::*;
 use std::collections::BTreeMap;
 
 use super::policy::{Community, ListResult};
-use super::{ActorStatus, AuthoritySnapshot, Coverage, MessageKind, Mode, Observation, Policy, Sender};
+use super::{
+    ActorStatus, AuthoritySnapshot, Coverage, MessageKind, Mode, Observation, Policy, Sender,
+};
 use panda_core::Environment;
 use state::{Actor, ChatState};
 
@@ -147,15 +149,18 @@ impl RepeatTracker {
         }
         if (observation.kind == MessageKind::Album) != facts.album_id.is_some()
             || facts.album_id == Some(0)
-            || (matches!(observation.kind, MessageKind::EditedText | MessageKind::EditedCaption)
-                && !facts.is_edit)
+            || (matches!(
+                observation.kind,
+                MessageKind::EditedText | MessageKind::EditedCaption
+            ) && !facts.is_edit)
             || (matches!(observation.kind, MessageKind::Text | MessageKind::Caption)
                 && facts.is_edit)
         {
             self.invalidate(community);
             return Outcome::Unavailable(Problem::Coverage);
         }
-        if observation.kind == MessageKind::Service || matches!(observation.sender, Sender::Bot(_)) {
+        if observation.kind == MessageKind::Service || matches!(observation.sender, Sender::Bot(_))
+        {
             return Outcome::Ignored;
         }
         let Some(actor) = Actor::from_sender(observation.sender) else {

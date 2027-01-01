@@ -2,7 +2,7 @@
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
 
-use super::{MAX_TARGET_BYTES, MAX_TARGETS, MAX_TEXT_BYTES};
+use super::{MAX_TARGETS, MAX_TARGET_BYTES, MAX_TEXT_BYTES};
 
 #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
 pub(super) struct Fingerprint {

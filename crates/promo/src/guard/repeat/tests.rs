@@ -188,7 +188,14 @@ fn edit_replaces_old_fingerprint_without_new_publication() -> Result<(), Problem
     };
     assert_eq!(counts(observe(&mut t, c, changed))?.same_actor, 1);
     assert_eq!(
-        observe(&mut t, c, Input { now: 123, ..original }),
+        observe(
+            &mut t,
+            c,
+            Input {
+                now: 123,
+                ..original
+            }
+        ),
         Outcome::Stale
     );
     assert_eq!(
@@ -255,13 +262,19 @@ fn same_display_text_with_different_link_targets_is_not_exact_repeat() -> Result
     let a = ["https://book.example/chapter/1"];
     let b = ["https://book.example/chapter/2"];
     let first = Input {
-        content: Content::Original { text: TEXT, targets: &a },
+        content: Content::Original {
+            text: TEXT,
+            targets: &a,
+        },
         ..i
     };
     observe(&mut t, c, first);
     let second = Input {
         id: 3,
-        content: Content::Original { text: TEXT, targets: &b },
+        content: Content::Original {
+            text: TEXT,
+            targets: &b,
+        },
         ..first
     };
     assert_eq!(counts(observe(&mut t, c, second))?.same_actor, 1);
@@ -299,12 +312,35 @@ fn short_replies_quotes_cards_and_exempt_users_are_not_counted() -> Result<(), P
     assert_eq!(observe(&mut t, c, i), Outcome::Ignored);
     let i = input(3, i.sender, 121, TEXT);
     for v in [
-        Input { approved: true, ..i },
-        Input { id: 4, list: ListResult::Exempt, ..i },
-        Input { id: 5, kind: MessageKind::Forwarded, ..i },
-        Input { id: 6, content: Content::Excluded, ..i },
-        Input { id: 7, actor_status: ActorStatus::Exempt, ..i },
-        Input { id: 8, sender: Sender::Bot(5), ..i },
+        Input {
+            approved: true,
+            ..i
+        },
+        Input {
+            id: 4,
+            list: ListResult::Exempt,
+            ..i
+        },
+        Input {
+            id: 5,
+            kind: MessageKind::Forwarded,
+            ..i
+        },
+        Input {
+            id: 6,
+            content: Content::Excluded,
+            ..i
+        },
+        Input {
+            id: 7,
+            actor_status: ActorStatus::Exempt,
+            ..i
+        },
+        Input {
+            id: 8,
+            sender: Sender::Bot(5),
+            ..i
+        },
     ] {
         assert_eq!(observe(&mut t, c, v), Outcome::Ignored);
     }
@@ -393,7 +429,15 @@ fn missing_coverage_restart_and_policy_change_require_warmup() -> Result<(), Pro
     let i = input(2, Sender::User(42), 120, TEXT);
     observe(&mut t, c, i);
     assert_eq!(
-        observe(&mut t, c, Input { id: 3, continuous: false, ..i }),
+        observe(
+            &mut t,
+            c,
+            Input {
+                id: 3,
+                continuous: false,
+                ..i
+            }
+        ),
         Outcome::Unavailable(Problem::Coverage)
     );
     assert_eq!(observe(&mut t, c, i), Outcome::WarmingUp);
@@ -423,7 +467,10 @@ fn conflicting_replay_and_missing_edit_do_not_create_counts() -> Result<(), Prob
     let i = input(2, Sender::User(42), 120, TEXT);
     observe(&mut t, c, i);
     let conflicting = Input {
-        content: Content::Original { text: "Different long text", targets: &[] },
+        content: Content::Original {
+            text: "Different long text",
+            targets: &[],
+        },
         ..i
     };
     assert_eq!(
@@ -453,9 +500,15 @@ fn bounded_lateness_never_counts_future_revisions() -> Result<(), Problem> {
     let sender = Sender::User(42);
     observe(&mut t, c, input(2, sender, 120, TEXT));
     observe(&mut t, c, input(3, sender, 122, TEXT));
-    let delayed = Input { now: 123, ..input(4, sender, 121, TEXT) };
+    let delayed = Input {
+        now: 123,
+        ..input(4, sender, 121, TEXT)
+    };
     assert_eq!(counts(observe(&mut t, c, delayed))?.same_actor, 2);
-    let late = Input { now: 126, ..input(5, sender, 120, TEXT) };
+    let late = Input {
+        now: 126,
+        ..input(5, sender, 120, TEXT)
+    };
     assert_eq!(
         observe(&mut t, c, late),
         Outcome::Unavailable(Problem::Coverage)
@@ -471,15 +524,39 @@ fn disabled_and_unknown_inputs_do_not_leak_old_matches() -> Result<(), Problem> 
     start(&mut t, c);
     let i = input(2, Sender::User(42), 120, TEXT);
     observe(&mut t, c, i);
-    assert_eq!(observe(&mut t, c, Input { mode: Mode::Off, ..i }), Outcome::Ignored);
+    assert_eq!(
+        observe(
+            &mut t,
+            c,
+            Input {
+                mode: Mode::Off,
+                ..i
+            }
+        ),
+        Outcome::Ignored
+    );
     assert_eq!(t.record_count(), 0);
     assert_eq!(observe(&mut t, c, i), Outcome::WarmingUp);
     assert_eq!(
-        observe(&mut t, c, Input { sender: Sender::Unknown, ..i }),
+        observe(
+            &mut t,
+            c,
+            Input {
+                sender: Sender::Unknown,
+                ..i
+            }
+        ),
         Outcome::Unavailable(Problem::Coverage)
     );
     assert_eq!(
-        observe(&mut t, c, Input { coverage: Coverage::Partial, ..i }),
+        observe(
+            &mut t,
+            c,
+            Input {
+                coverage: Coverage::Partial,
+                ..i
+            }
+        ),
         Outcome::Unavailable(Problem::Coverage)
     );
     Ok(())
@@ -504,7 +581,12 @@ fn resource_overflow_is_local_and_idle_cleanup_releases_slots() -> Result<(), Pr
         Outcome::Unavailable(Problem::Capacity)
     );
     assert_eq!(
-        counts(observe(&mut t, other, input(2, Sender::User(42), 120, TEXT)))?.same_actor,
+        counts(observe(
+            &mut t,
+            other,
+            input(2, Sender::User(42), 120, TEXT)
+        ))?
+        .same_actor,
         1
     );
     let mut third = c;
@@ -534,7 +616,10 @@ fn input_and_config_bounds_are_enforced() -> Result<(), Problem> {
         Outcome::Unavailable(Problem::InvalidConfig)
     );
     assert!(matches!(
-        RepeatTracker::new(Limits { communities: 256, records_per_chat: 4096 }),
+        RepeatTracker::new(Limits {
+            communities: 256,
+            records_per_chat: 4096
+        }),
         Err(Problem::InvalidConfig)
     ));
     Ok(())
@@ -544,10 +629,18 @@ fn input_and_config_bounds_are_enforced() -> Result<(), Problem> {
 fn same_text_in_two_key_scopes_has_different_private_fingerprints() -> Result<(), Problem> {
     let first = fingerprint::Keys::new();
     let second = fingerprint::Keys::new();
-    let a = first.fingerprint(TEXT, &[], 8).map_err(|_| Problem::Capacity)?;
-    let b = second.fingerprint(TEXT, &[], 8).map_err(|_| Problem::Capacity)?;
+    let a = first
+        .fingerprint(TEXT, &[], 8)
+        .map_err(|_| Problem::Capacity)?;
+    let b = second
+        .fingerprint(TEXT, &[], 8)
+        .map_err(|_| Problem::Capacity)?;
     assert!(a.is_some() && b.is_some() && a != b);
-    assert!(a == first.fingerprint(TEXT, &[], 8).map_err(|_| Problem::Capacity)?);
+    assert!(
+        a == first
+            .fingerprint(TEXT, &[], 8)
+            .map_err(|_| Problem::Capacity)?
+    );
     Ok(())
 }
 
