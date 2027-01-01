@@ -187,6 +187,7 @@ fn edit_replaces_old_fingerprint_without_new_publication() -> Result<(), Problem
         ..original
     };
     assert_eq!(counts(observe(&mut t, c, changed))?.same_actor, 1);
+    assert_eq!(t.record_count(), 3); // The edit replaces a record.
     assert_eq!(
         observe(
             &mut t,
@@ -202,7 +203,8 @@ fn edit_replaces_old_fingerprint_without_new_publication() -> Result<(), Problem
         counts(observe(&mut t, c, input(4, original.sender, 123, TEXT)))?.same_actor,
         2
     );
-    assert_eq!(t.record_count(), 4);
+    // The warmup record at t=100 expires at t=123 (retention=23).
+    assert_eq!(t.record_count(), 3);
     Ok(())
 }
 
