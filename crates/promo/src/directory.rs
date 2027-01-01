@@ -298,6 +298,7 @@ pub(crate) fn collect<'a>(rows: &'a [Row<'a>], now: u64) -> Result<Vec<Eligible<
     let mut ids = BTreeSet::new();
     let mut slugs = BTreeSet::new();
     let mut scopes = BTreeSet::new();
+    let mut usernames = BTreeSet::new();
     let mut result = Vec::new();
     for row in rows {
         // Canonical source must not contain both a prior public version and
@@ -311,6 +312,9 @@ pub(crate) fn collect<'a>(rows: &'a [Row<'a>], now: u64) -> Result<Vec<Eligible<
             return Err(Denial::ConflictingFact);
         }
         if let Some(value) = eligible(row, now)? {
+            if !usernames.insert(value.username.as_str()) {
+                return Err(Denial::ConflictingFact);
+            }
             result.push(value);
         }
     }
@@ -324,6 +328,13 @@ pub struct QueryKey {
     pub taxonomy_revision: u64,
     pub query_id: u64,
     pub filter: Filter,
+}
+
+impl QueryKey {
+    pub(crate) fn valid(self) -> bool {
+        self.environment > 0 && self.registry_generation > 0 && self.taxonomy_revision > 0
+            && self.query_id > 0 && self.filter.valid()
+    }
 }
 
 pub struct Batch<'a> {
@@ -353,10 +364,11 @@ pub(crate) fn verified_batch<'a>(
     batch: &'a Batch<'a>,
     now: u64,
 ) -> Result<Vec<Eligible<'a>>, Denial> {
-    if key.environment == 0 || key.registry_generation == 0 || key.taxonomy_revision == 0
-        || key.query_id == 0 || !key.filter.valid()
-    {
+    if !key.valid() {
         return Err(Denial::Invalid);
+    }
+    if batch.rows.len() > MAX_ROWS {
+        return Err(Denial::Incomplete);
     }
     if key != batch.key || batch.rows.iter().any(|row| row.entry.snapshot.scope.environment != key.environment) {
         return Err(Denial::WrongScope);

@@ -100,7 +100,7 @@ fn matches_context(card: &Card, taxonomy: Taxonomy<'_>) -> usize {
 }
 
 fn check_page(key: PageKey, context: &PageContext<'_>, now: u64) -> Result<(), Denial> {
-    if !key.subject.valid() || key.subject_revision == 0 || key.viewer_policy_revision == 0
+    if !key.directory.valid() || !key.subject.valid() || key.subject_revision == 0 || key.viewer_policy_revision == 0
         || !context.taxonomy.valid()
     {
         return Err(Denial::Invalid);

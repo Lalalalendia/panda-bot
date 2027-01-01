@@ -235,7 +235,12 @@ fn visibility_and_all_typed_facets_precede_keyset_limit() -> Result<(), Denial> 
     hidden.entry.snapshot.settings.directory = false;
     let mut wrong = row(2, "wrong-group", &name);
     wrong.entry.taxonomy.fandoms = &[9];
-    let rows = [row(4, "four-group", &name), hidden, wrong, row(3, "three-group", &name)];
+    let third = username("Third_Group")?;
+    let fourth = username("Fourth_Group")?;
+    let wrong_name = username("Wrong_Group")?;
+    wrong.entry.username = &wrong_name;
+    wrong.proof.current_username = &wrong_name;
+    let rows = [row(4, "four-group", &fourth), hidden, wrong, row(3, "three-group", &third)];
     let key = QueryKey {
         filter: Filter { kind: Some(Kind::Group), language: Some(1), genre: Some(2), fandom: Some(3), theme: Some(4) },
         ..key()
@@ -331,9 +336,11 @@ fn explicit_relation_precedes_context_and_selection_is_not_reciprocal() -> Resul
     let mut selected = row(1, "one-group", &name);
     let books = [book(8, Visibility::PublicBasic, "Book")];
     selected.entry.books = &books;
-    let mut explicit = row(3, "three-group", &name);
+    let second = username("Second_Group")?;
+    let third = username("Third_Group")?;
+    let mut explicit = row(3, "three-group", &third);
     explicit.entry.taxonomy.genres = &[];
-    let rows = [selected, explicit, row(2, "two-group", &name)];
+    let rows = [selected, explicit, row(2, "two-group", &second)];
     let candidates = [
         Candidate { community_id: 1, viewer_eligible: true, relation: None },
         Candidate { community_id: 2, viewer_eligible: true, relation: Some(Relation { subject_editor_approved: false, ..relation(2) }) },
@@ -351,7 +358,9 @@ fn transfer_hidden_subject_and_exclusion_never_preserve_explicit_placement() -> 
     let name = username("Book_Group")?;
     let mut hidden = row(1, "one-group", &name);
     hidden.entry.snapshot.settings.directory = false;
-    let rows = [hidden, row(2, "two-group", &name), row(3, "three-group", &name)];
+    let second = username("Second_Group")?;
+    let third = username("Third_Group")?;
+    let rows = [hidden, row(2, "two-group", &second), row(3, "three-group", &third)];
     let candidates = [
         Candidate { community_id: 1, viewer_eligible: true, relation: Some(relation(1)) },
         Candidate { community_id: 2, viewer_eligible: false, relation: Some(relation(2)) },
@@ -461,5 +470,14 @@ fn foreign_campaign_target_revision_or_placement_cannot_redirect() -> Result<(),
     let foreign = PageKey { subject: Subject::Community(2), ..key };
     let (proof, campaign) = transition(foreign)?;
     assert_eq!(resolve_transition(&origin()?, &context(foreign), &value, proof, campaign, NOW), Err(Denial::WrongScope));
+    Ok(())
+}
+
+#[test]
+fn conflicting_public_username_mapping_never_exposes_two_communities() -> Result<(), Denial> {
+    let name = username("Book_Group")?;
+    let rows = [row(1, "one-group", &name), row(2, "two-group", &name)];
+    let key = key();
+    assert_eq!(page(key, &batch(key, &rows), None, 2, NOW), Err(Denial::ConflictingFact));
     Ok(())
 }
