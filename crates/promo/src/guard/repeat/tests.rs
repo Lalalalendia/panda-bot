@@ -1,6 +1,6 @@
 use super::*;
 use crate::guard::policy::Community;
-use crate::guard::{decide, Disposition, Evidence, MessageKey, Modes, Reason};
+use crate::guard::{decide, Disposition, Evidence, MessageKey, Modes, ObservationKey, Reason};
 use panda_core::{Environment, Profile, Scope};
 
 const TEXT: &str = "A new translation of a long novel is available today.";
