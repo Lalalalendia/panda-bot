@@ -8,6 +8,8 @@ pub mod book_commands;
 pub mod community;
 pub mod community_settings;
 pub mod conversion_report;
+pub mod directory;
+pub mod directory_placements;
 pub mod discussions;
 pub mod guard_report;
 pub mod overlap;
