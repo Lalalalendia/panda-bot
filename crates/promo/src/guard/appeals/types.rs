@@ -1,4 +1,6 @@
-use crate::guard::policy::{authorize, AccessError, AccessRequest, Capability, Community, Current, Grant, Role, Subject};
+use crate::guard::policy::{
+    authorize, AccessError, AccessRequest, Capability, Community, Current, Grant, Role, Subject,
+};
 
 pub const MAX_WINDOW: u64 = 365 * 86400;
 pub const MAX_CLARIFICATIONS: usize = 3;
@@ -39,11 +41,17 @@ impl Original {
             && matches!(self.subject, Subject::User(id) if id > 0)
             && matches!(self.author, Subject::User(id) if id > 0)
             && self.subject != self.author
-            && self.case_id > 0 && self.decision_id > 0 && self.revision > 0
-            && self.reason_id > 0 && self.policy_revision > 0
+            && self.case_id > 0
+            && self.decision_id > 0
+            && self.revision > 0
+            && self.reason_id > 0
+            && self.policy_revision > 0
             && self.appeal_until > self.issued_at
             && self.appeal_until - self.issued_at <= MAX_WINDOW
-            && !matches!(self.measure, Measure::Mute { sanction_id: 0 } | Measure::Ban { sanction_id: 0 })
+            && !matches!(
+                self.measure,
+                Measure::Mute { sanction_id: 0 } | Measure::Ban { sanction_id: 0 }
+            )
     }
 }
 
@@ -64,9 +72,13 @@ impl Appellant {
         if self.community != original.community || current.community != original.community {
             return Err(Problem::Scope);
         }
-        if !current.connected || self.actor != original.subject
-            || self.policy_revision != current.policy_revision || current.policy_revision == 0
-            || !self.verified_private || self.observed_at > current.now || current.now >= self.valid_until
+        if !current.connected
+            || self.actor != original.subject
+            || self.policy_revision != current.policy_revision
+            || current.policy_revision == 0
+            || !self.verified_private
+            || self.observed_at > current.now
+            || current.now >= self.valid_until
         {
             return Err(Problem::Authority);
         }
@@ -96,13 +108,19 @@ pub struct Rate {
 
 impl Rate {
     pub(super) fn check(self, original: Original, current: Current) -> Result<(), Problem> {
-        if self.community != original.community || self.actor != original.subject
-            || self.policy_revision != current.policy_revision || self.at != current.now
-            || !self.complete || !(1..=86400).contains(&self.window) || !(1..=64).contains(&self.limit)
+        if self.community != original.community
+            || self.actor != original.subject
+            || self.policy_revision != current.policy_revision
+            || self.at != current.now
+            || !self.complete
+            || !(1..=86400).contains(&self.window)
+            || !(1..=64).contains(&self.limit)
         {
             return Err(Problem::Coverage);
         }
-        if self.accepted >= self.limit { return Err(Problem::RateLimit); }
+        if self.accepted >= self.limit {
+            return Err(Problem::RateLimit);
+        }
         Ok(())
     }
 }
@@ -130,7 +148,8 @@ pub struct ReviewFacts {
 
 impl ReviewFacts {
     pub(super) fn check(self, original: Original, current: Current) -> Result<(), Problem> {
-        if self.original != original || current.community != original.community
+        if self.original != original
+            || current.community != original.community
             || self.policy_revision != current.policy_revision
         {
             return Err(Problem::Stale);
@@ -146,10 +165,19 @@ impl ReviewFacts {
 pub enum Independence {
     Independent,
     /// Explicit owner fallback with recorded reason, never silent self-review.
-    OwnerFallback { reason_id: u64 },
+    OwnerFallback {
+        reason_id: u64,
+    },
 }
 
-pub(super) fn review_access(original: Original, current: Current, request: AccessRequest, grant: Grant<'_>, facts: ReviewFacts, independence: Independence) -> Result<(), Problem> {
+pub(super) fn review_access(
+    original: Original,
+    current: Current,
+    request: AccessRequest,
+    grant: Grant<'_>,
+    facts: ReviewFacts,
+    independence: Independence,
+) -> Result<(), Problem> {
     facts.check(original, current)?;
     if request.capability != Capability::ReviewAppeals || request.actor == original.subject {
         return Err(Problem::Authority);
@@ -157,8 +185,14 @@ pub(super) fn review_access(original: Original, current: Current, request: Acces
     authorize(request, grant, current).map_err(Problem::Access)?;
     match independence {
         Independence::Independent if request.actor != original.author => Ok(()),
-        Independence::OwnerFallback { reason_id } if request.actor == original.author
-            && grant.role == Role::Owner && !facts.independent_reviewer_available && reason_id > 0 => Ok(()),
+        Independence::OwnerFallback { reason_id }
+            if request.actor == original.author
+                && grant.role == Role::Owner
+                && !facts.independent_reviewer_available
+                && reason_id > 0 =>
+        {
+            Ok(())
+        }
         _ => Err(Problem::Conflict),
     }
 }

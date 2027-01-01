@@ -1,7 +1,8 @@
 use super::{Appeal, Measure, Problem};
 use crate::guard::complaints::{Correction, CorrectionKind, WarningLedger};
 use crate::guard::policy::{
-    authorize, validate_intent, AccessRequest, Action, ActionError, Capability, Current, ExistingSanction, Grant, Intent, MemberState, SanctionKind, TargetFacts,
+    authorize, validate_intent, AccessRequest, Action, ActionError, Capability, Current,
+    ExistingSanction, Grant, Intent, MemberState, SanctionKind, TargetFacts,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -114,9 +115,22 @@ impl Appeal {
         {
             return Err(Problem::Conflict);
         }
-        authorize(AccessRequest { capability: Capability::ReviewAppeals, ..request }, grant, current).map_err(Problem::Access)?;
-        let (history, _) = ledger.review(current, request, grant).map_err(|_| Problem::Authority)?;
-        let warning = history.iter().find(|w| w.decision_id == self.original.decision_id).ok_or(Problem::Conflict)?;
+        authorize(
+            AccessRequest {
+                capability: Capability::ReviewAppeals,
+                ..request
+            },
+            grant,
+            current,
+        )
+        .map_err(Problem::Access)?;
+        let (history, _) = ledger
+            .review(current, request, grant)
+            .map_err(|_| Problem::Authority)?;
+        let warning = history
+            .iter()
+            .find(|w| w.decision_id == self.original.decision_id)
+            .ok_or(Problem::Conflict)?;
         if warning.case_id != self.original.case_id
             || warning.issued_by != self.original.author
             || warning.reason_id != self.original.reason_id
@@ -126,16 +140,21 @@ impl Appeal {
         {
             return Err(Problem::Conflict);
         }
-        let corrected = ledger.correct(
-            current, request, grant, self.original.decision_id,
-            Correction {
-                kind: CorrectionKind::Revoked,
-                reviewer: request.actor,
-                reason_id: decision.reason_id,
-                at: current.now,
-                policy_revision: current.policy_revision,
-            },
-        ).map_err(|_| Problem::Manual)?;
+        let corrected = ledger
+            .correct(
+                current,
+                request,
+                grant,
+                self.original.decision_id,
+                Correction {
+                    kind: CorrectionKind::Revoked,
+                    reviewer: request.actor,
+                    reason_id: decision.reason_id,
+                    at: current.now,
+                    policy_revision: current.policy_revision,
+                },
+            )
+            .map_err(|_| Problem::Manual)?;
         self.recovery = RecoveryState::LocalCorrected;
         Ok((self.changed(current), corrected))
     }
@@ -180,16 +199,27 @@ impl Appeal {
         let (sanction_id, kind, review, expected_state) = match self.original.measure {
             Measure::Delete | Measure::Kick => return Ok(Plan::NotRestorable),
             Measure::Ban { sanction_id } => (
-                sanction_id, SanctionKind::Ban, RecoveryKind::UnbanOnlyIfBanned, MemberState::Banned,
+                sanction_id,
+                SanctionKind::Ban,
+                RecoveryKind::UnbanOnlyIfBanned,
+                MemberState::Banned,
             ),
             Measure::Mute { sanction_id } => (
-                sanction_id, SanctionKind::Mute, RecoveryKind::ReviewMuteBaseline, MemberState::Restricted,
+                sanction_id,
+                SanctionKind::Mute,
+                RecoveryKind::ReviewMuteBaseline,
+                MemberState::Restricted,
             ),
             Measure::Warning => return Err(Problem::WrongPhase),
         };
-        if !facts.ownership_verified || facts.other_active_restriction
+        if !facts.ownership_verified
+            || facts.other_active_restriction
             || target.state != expected_state
-            || target.existing != (ExistingSanction::Local { id: sanction_id, kind })
+            || target.existing
+                != (ExistingSanction::Local {
+                    id: sanction_id,
+                    kind,
+                })
         {
             return Ok(Plan::Manual);
         }
@@ -211,7 +241,11 @@ impl Appeal {
     /// Record cancellation only from a confirmed durable outbox cancellation,
     /// not from a cancellation proposal. Delete/kick cannot be reversed here.
     pub fn settle_without_restoration(
-        mut self, current: Current, request: AccessRequest, grant: Grant<'_>, facts: EffectFacts,
+        mut self,
+        current: Current,
+        request: AccessRequest,
+        grant: Grant<'_>,
+        facts: EffectFacts,
     ) -> Result<Self, Problem> {
         self.recovery = match self.plan_recovery(current, request, grant, facts)? {
             Plan::RecordCancelled => RecoveryState::CancelledBeforeDispatch,
@@ -226,9 +260,16 @@ impl Appeal {
     /// authorize dispatch or construct a Telegram request. TOR must persist
     /// an audited human-approved action, exact generation and baseline.
     pub fn record_manual_attempt(
-        mut self, current: Current, request: AccessRequest, grant: Grant<'_>, facts: EffectFacts, attempt: u64,
+        mut self,
+        current: Current,
+        request: AccessRequest,
+        grant: Grant<'_>,
+        facts: EffectFacts,
+        attempt: u64,
     ) -> Result<Self, Problem> {
-        if attempt == 0 { return Err(Problem::Config); }
+        if attempt == 0 {
+            return Err(Problem::Config);
+        }
         let Plan::Review(kind) = self.plan_recovery(current, request, grant, facts)? else {
             return Err(Problem::Manual);
         };
@@ -239,16 +280,35 @@ impl Appeal {
     /// Correlated receipt from a trusted durable action ledger. A successful
     /// unban is not a rejoin; a successful mute recovery is not a promise of
     /// any particular current permissions. Unknown/rejected is not retried.
-    pub fn record_receipt(mut self, current: Current, attempt: u64, receipt: Receipt) -> Result<Self, Problem> {
+    pub fn record_receipt(
+        mut self,
+        current: Current,
+        attempt: u64,
+        receipt: Receipt,
+    ) -> Result<Self, Problem> {
         self.check(current)?;
         let (expected, kind) = match self.recovery {
             RecoveryState::Awaiting { attempt, kind } => (attempt, kind),
-            RecoveryState::Confirmed { attempt: old, .. } if old == attempt && receipt == Receipt::Confirmed => return Ok(self),
-            RecoveryState::Rejected { attempt: old, .. } if old == attempt && receipt == Receipt::Rejected => return Ok(self),
-            RecoveryState::Unknown { attempt: old, .. } if old == attempt && receipt == Receipt::Unknown => return Ok(self),
+            RecoveryState::Confirmed { attempt: old, .. }
+                if old == attempt && receipt == Receipt::Confirmed =>
+            {
+                return Ok(self)
+            }
+            RecoveryState::Rejected { attempt: old, .. }
+                if old == attempt && receipt == Receipt::Rejected =>
+            {
+                return Ok(self)
+            }
+            RecoveryState::Unknown { attempt: old, .. }
+                if old == attempt && receipt == Receipt::Unknown =>
+            {
+                return Ok(self)
+            }
             _ => return Err(Problem::WrongPhase),
         };
-        if expected != attempt { return Err(Problem::Conflict); }
+        if expected != attempt {
+            return Err(Problem::Conflict);
+        }
         self.recovery = match receipt {
             Receipt::Confirmed => RecoveryState::Confirmed { attempt, kind },
             Receipt::Rejected => RecoveryState::Rejected { attempt, kind },
