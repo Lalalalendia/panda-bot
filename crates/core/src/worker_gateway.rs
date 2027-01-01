@@ -4,13 +4,13 @@
 mod preflight;
 
 use crate::delivery::Endpoint;
+use crate::http_client::{bearer, bounded_body, client_builder};
 use crate::inbox::{PollError, Poller, Update};
 use crate::{Environment, Profile};
 use reqwest::blocking::Client;
-use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION};
+use reqwest::header::{HeaderMap, AUTHORIZATION};
 use reqwest::Url;
 use serde_json::{json, Value};
-use std::io::Read;
 use std::num::NonZeroU64;
 use std::time::Duration;
 
@@ -88,20 +88,12 @@ impl WorkerPoller {
         {
             return Err(PollError::Unauthorized);
         }
-        let mut header =
-            HeaderValue::from_str(&format!("Bearer {key}")).map_err(|_| PollError::Unauthorized)?;
-        header.set_sensitive(true);
         let mut headers = HeaderMap::new();
-        headers.insert(AUTHORIZATION, header);
+        headers.insert(AUTHORIZATION, bearer(key)?);
         // Adapted from Telegram::new in the original bot. Never follow
         // redirects or perform even library-level automatic request retries.
-        let client = Client::builder()
-            .timeout(Duration::from_secs(65))
-            .connect_timeout(Duration::from_secs(5))
+        let client = client_builder(Duration::from_secs(40))
             .https_only(!local)
-            .no_proxy()
-            .redirect(reqwest::redirect::Policy::none())
-            .retry(reqwest::retry::never())
             .default_headers(headers)
             .build()
             .map_err(|_| PollError::Unavailable)?;
@@ -124,6 +116,10 @@ impl WorkerPoller {
         let response = self
             .client
             .post(format!("{}{}", self.endpoint, method.name()))
+            .timeout(Duration::from_secs(match method {
+                Method::Updates => 40,
+                _ => 10,
+            }))
             .json(&body)
             .send()
             .map_err(|_| PollError::Unavailable)?;
@@ -131,25 +127,7 @@ impl WorkerPoller {
         if status.is_redirection() || status.is_server_error() {
             return Err(PollError::Unavailable);
         }
-        let max = method.max_bytes();
-        if response.content_length().is_some_and(|n| n > max as u64) {
-            return Err(PollError::InvalidBatch);
-        }
-        let mut reader = response;
-        let mut data = Vec::new();
-        let mut chunk = [0; 16 * 1024];
-        loop {
-            let count = reader
-                .read(&mut chunk)
-                .map_err(|_| PollError::Unavailable)?;
-            if count == 0 {
-                break;
-            }
-            if count > max - data.len() {
-                return Err(PollError::InvalidBatch);
-            }
-            data.extend_from_slice(&chunk[..count]);
-        }
+        let data = bounded_body(response, method.max_bytes())?;
         let data: Value = serde_json::from_slice(&data).map_err(|_| PollError::Protocol)?;
         if data["source"] == "telegram" && data["ok"] == false {
             if data["error_code"] == 429 {
