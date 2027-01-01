@@ -1,10 +1,10 @@
 use panda_promo::{
     autopost::{
-        plan_enqueue, prepare_preview, Authority, Denial, ExistingIntent, LedgerState, Policy,
+        plan_enqueue, prepare_preview, Authority, Denial, ExistingIntent, FirstPublicFact, LedgerState, Policy,
         PostKey, Preview, Purpose, Request, Source, Template, Trigger, Window,
     },
     book_card::{render_card, CardPreview, PublicBook, PublicOrigin, Visibility},
-    community::Scope,
+    community::{ChatKind, Scope},
     community_settings::{Selection, Settings, Snapshot},
 };
 
@@ -59,6 +59,13 @@ fn fixture() -> (Policy, Request, Authority) {
         controller_authorized: true,
         bot_can_post: true,
         public_book_in_scope: true,
+        channel_kind: ChatKind::Channel,
+        official_destination: false,
+        first_public: Some(FirstPublicFact {
+            event_id: 11,
+            book_id: 8,
+            activated_at: 12,
+        }),
         source_current: true,
         official_admin: false,
         manual_confirmed: false,
@@ -340,6 +347,7 @@ fn official_channel_requires_tor_admin() -> Result<(), Denial> {
         Err(Denial::Unauthorized)
     );
     auth.official_admin = true;
+    auth.official_destination = true;
     assert!(plan_enqueue(&policy, &value, &value, &auth, None, NOW).is_ok());
     Ok(())
 }
@@ -422,5 +430,59 @@ fn invalid_window_and_cross_bot_card_are_denied() -> Result<(), Denial> {
     policy.community.scope.bot_id = 9;
     request.key.scope.bot_id = 9;
     assert_eq!(preview(&policy, request), Err(Denial::PreviewChanged));
+    Ok(())
+}
+
+#[test]
+fn first_public_activation_is_required_and_bound_to_fact() -> Result<(), Denial> {
+    let (policy, request, auth) = fixture();
+    let value = preview(&policy, request)?;
+    for first_public in [
+        None,
+        Some(FirstPublicFact {
+            event_id: 0,
+            book_id: 8,
+            activated_at: 12,
+        }),
+        Some(FirstPublicFact {
+            event_id: 11,
+            book_id: 9,
+            activated_at: 12,
+        }),
+        Some(FirstPublicFact {
+            event_id: 11,
+            book_id: 8,
+            activated_at: 13,
+        }),
+    ] {
+        let changed = Authority {
+            first_public,
+            ..auth
+        };
+        assert_eq!(
+            plan_enqueue(&policy, &value, &value, &changed, None, NOW),
+            Err(Denial::ActivationMissing)
+        );
+    }
+    assert!(plan_enqueue(&policy, &value, &value, &auth, None, NOW).is_ok());
+    Ok(())
+}
+
+#[test]
+fn official_destination_cannot_be_used_as_private_channel() -> Result<(), Denial> {
+    let (policy, request, mut auth) = fixture();
+    let value = preview(&policy, request)?;
+    auth.official_destination = true;
+    auth.official_admin = true;
+    assert_eq!(
+        plan_enqueue(&policy, &value, &value, &auth, None, NOW),
+        Err(Denial::Unauthorized)
+    );
+    auth.official_destination = false;
+    auth.channel_kind = ChatKind::Supergroup;
+    assert_eq!(
+        plan_enqueue(&policy, &value, &value, &auth, None, NOW),
+        Err(Denial::Unauthorized)
+    );
     Ok(())
 }

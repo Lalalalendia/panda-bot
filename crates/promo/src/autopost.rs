@@ -3,7 +3,7 @@
 
 use crate::{
     book_card::{CardMode, CardPreview, CAPTION_LIMIT, TEXT_LIMIT},
-    community::Scope,
+    community::{ChatKind, Scope},
     community_settings::{Selection, Snapshot},
 };
 
@@ -23,6 +23,8 @@ pub enum Purpose {
     NewBook,
     ChapterUpdate,
     Recommendation,
+    Collection,
+    Ranking,
 }
 
 /// Stable logical identity. Neither trigger nor revisions belong in this key.
@@ -59,7 +61,7 @@ pub enum Template {
 }
 
 impl Template {
-    fn heading(self) -> &'static str {
+    pub(crate) fn heading(self) -> &'static str {
         match self {
             Self::Card => "",
             Self::Announcement => "Анонс\n\n",
@@ -91,6 +93,39 @@ pub struct Request {
     pub book_revision: u64,
 }
 
+/// Shared revision and logical identity fence for book and digest proposals.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PostContext {
+    pub key: PostKey,
+    pub trigger: Trigger,
+    pub window: Window,
+    pub community_revision: u64,
+    pub template_revision: u64,
+    pub schedule_revision: u64,
+}
+
+impl From<Request> for PostContext {
+    fn from(request: Request) -> Self {
+        Self {
+            key: request.key,
+            trigger: request.trigger,
+            window: request.window,
+            community_revision: request.community_revision,
+            template_revision: request.template_revision,
+            schedule_revision: request.schedule_revision,
+        }
+    }
+}
+
+/// Immutable canonical first-public-activation fact, not a catalog row,
+/// registration approval alone, or first chapter release.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FirstPublicFact {
+    pub event_id: u64,
+    pub book_id: u64,
+    pub activated_at: u64,
+}
+
 /// Full preview for exact TOR approval, never a dispatch permit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Preview {
@@ -120,12 +155,15 @@ impl Preview {
 /// a click or an active session. Automatic posts need current controller
 /// authority and explicit opt-in, not a browser session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Authority {
-    pub request: Request,
+pub struct Authority<R = Request> {
+    pub request: R,
     pub controller_id: i64,
     pub controller_authorized: bool,
     pub bot_can_post: bool,
     pub public_book_in_scope: bool,
+    pub channel_kind: ChatKind,
+    pub official_destination: bool,
+    pub first_public: Option<FirstPublicFact>,
     pub source_current: bool,
     pub official_admin: bool,
     pub manual_confirmed: bool,
@@ -178,6 +216,7 @@ pub enum Denial {
     Duplicate,
     LedgerMismatch,
     RepostNotAllowed,
+    ActivationMissing,
 }
 
 fn valid_source(request: Request) -> bool {
@@ -198,20 +237,22 @@ fn valid_source(request: Request) -> bool {
     }
 }
 
-fn check_policy(policy: &Policy, request: Request, now: u64) -> Result<(), Denial> {
+pub(crate) fn check_common_policy(
+    policy: &Policy,
+    request: PostContext,
+    now: u64,
+) -> Result<(), Denial> {
     let scope = request.key.scope;
     let window = request.window;
     if scope.environment == 0
         || scope.bot_id <= 0
         || scope.chat_id >= 0
-        || request.book_id == 0
-        || request.book_revision == 0
+        || request.community_revision == 0
         || policy.community.controller_id <= 0
         || request.template_revision == 0
         || request.schedule_revision == 0
         || window.source_at > window.due_at
         || window.due_at >= window.expires_at
-        || !valid_source(request)
         || request.key.repost_id == Some(0)
     {
         return Err(Denial::Invalid);
@@ -231,10 +272,6 @@ fn check_policy(policy: &Policy, request: Request, now: u64) -> Result<(), Denia
     if now >= window.expires_at {
         return Err(Denial::Expired);
     }
-    if matches!(policy.community.selection, Selection::Book(id) if u64::try_from(id).ok() != Some(request.book_id))
-    {
-        return Err(Denial::Unauthorized);
-    }
     if request.trigger == Trigger::Automatic {
         if request.key.repost_id.is_some() {
             return Err(Denial::RepostNotAllowed);
@@ -245,6 +282,18 @@ fn check_policy(policy: &Policy, request: Request, now: u64) -> Result<(), Denia
         if window.source_at < policy.auto_enabled_since {
             return Err(Denial::Historical);
         }
+    }
+    Ok(())
+}
+
+fn check_policy(policy: &Policy, request: Request, now: u64) -> Result<(), Denial> {
+    check_common_policy(policy, request.into(), now)?;
+    if request.book_id == 0 || request.book_revision == 0 || !valid_source(request) {
+        return Err(Denial::Invalid);
+    }
+    if matches!(policy.community.selection, Selection::Book(id) if u64::try_from(id).ok() != Some(request.book_id))
+    {
+        return Err(Denial::Unauthorized);
     }
     Ok(())
 }
@@ -298,37 +347,70 @@ pub fn plan_enqueue(
     {
         return Err(Denial::PreviewChanged);
     }
+    check_authority(policy, request, request.into(), authority, now)?;
+    if matches!(request.key.source, Source::FirstPublicBook(_)) {
+        let fact = authority.first_public.ok_or(Denial::ActivationMissing)?;
+        if fact.event_id == 0
+            || fact.book_id != request.book_id
+            || fact.activated_at != request.window.source_at
+            || fact.activated_at > now
+        {
+            return Err(Denial::ActivationMissing);
+        }
+    }
+    check_enqueue_fence(request.into(), existing, now)?;
+    Ok(IntentPlan {
+        request,
+        controller_id: authority.controller_id,
+    })
+}
+
+pub(crate) fn check_authority<R: PartialEq>(
+    policy: &Policy,
+    request: R,
+    context: PostContext,
+    authority: &Authority<R>,
+    now: u64,
+) -> Result<(), Denial> {
     if authority.request != request {
         return Err(Denial::WrongScope);
     }
     if authority.observed_at > now || now >= authority.valid_until {
         return Err(Denial::StaleAuthority);
     }
+    let official = policy.community.selection == Selection::Official;
     if authority.controller_id != policy.community.controller_id
         || !authority.controller_authorized
         || !authority.bot_can_post
         || !authority.public_book_in_scope
         || !authority.source_current
-        || (policy.community.selection == Selection::Official && !authority.official_admin)
-        || (request.trigger == Trigger::Manual && !authority.manual_confirmed)
+        || authority.channel_kind != ChatKind::Channel
+        || authority.official_destination != official
+        || (official && !authority.official_admin)
+        || (context.trigger == Trigger::Manual && !authority.manual_confirmed)
     {
         return Err(Denial::Unauthorized);
     }
-    if request.key.repost_id.is_some() && !authority.original_confirmed {
+    if context.key.repost_id.is_some() && !authority.original_confirmed {
         return Err(Denial::RepostNotAllowed);
     }
-    if request.trigger == Trigger::Automatic && now < request.window.due_at {
+    Ok(())
+}
+
+pub(crate) fn check_enqueue_fence(
+    context: PostContext,
+    existing: Option<ExistingIntent>,
+    now: u64,
+) -> Result<(), Denial> {
+    if context.trigger == Trigger::Automatic && now < context.window.due_at {
         return Err(Denial::NotDue);
     }
     if let Some(intent) = existing {
-        return Err(if intent.key == request.key {
+        return Err(if intent.key == context.key {
             Denial::Duplicate
         } else {
             Denial::LedgerMismatch
         });
     }
-    Ok(IntentPlan {
-        request,
-        controller_id: authority.controller_id,
-    })
+    Ok(())
 }

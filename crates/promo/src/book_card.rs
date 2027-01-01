@@ -33,8 +33,12 @@ impl PublicOrigin {
         Some(Self(value.to_owned()))
     }
 
-    fn book_url(&self, id: u64) -> String {
+    pub(crate) fn book_url(&self, id: u64) -> String {
         format!("{}/books/{id}", self.0)
+    }
+
+    pub(crate) fn collection_url(&self, id: u64) -> String {
+        format!("{}/collections/{id}", self.0)
     }
 }
 
@@ -184,7 +188,7 @@ pub enum CardError {
 
 /// Reject control characters (except normal description whitespace) and
 /// bidi override/isolate characters; allow normal multilingual text and emoji.
-fn valid_text(value: &str) -> bool {
+pub(crate) fn valid_text(value: &str) -> bool {
     value.len() <= MAX_INPUT_BYTES
         && value.chars().all(|c| {
             (!c.is_control() || matches!(c, '\n' | '\r' | '\t'))
@@ -192,13 +196,13 @@ fn valid_text(value: &str) -> bool {
         })
 }
 
-fn units(text: &str) -> usize {
+pub(crate) fn units(text: &str) -> usize {
     text.encode_utf16().count()
 }
 
 /// Bound the visible text before escaping. Never split a Unicode scalar or
 /// a generated entity; UTF-16 is a conservative budget for Telegram.
-fn truncate(value: &str, budget: usize) -> String {
+pub(crate) fn truncate(value: &str, budget: usize) -> String {
     if units(value) <= budget {
         return value.to_owned();
     }
@@ -219,7 +223,7 @@ fn truncate(value: &str, budget: usize) -> String {
     result
 }
 
-fn escaped(value: &str) -> String {
+pub(crate) fn escaped(value: &str) -> String {
     let mut result = String::with_capacity(value.len());
     for c in value.chars() {
         match c {
