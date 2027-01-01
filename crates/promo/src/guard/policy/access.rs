@@ -43,6 +43,7 @@ pub enum Capability {
     Configure,
     ManageLists,
     ReviewShared,
+    ReviewReports,
     Warn,
     Delete,
     Mute,

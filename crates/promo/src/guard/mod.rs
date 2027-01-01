@@ -2,6 +2,7 @@
 use panda_core::{Profile, Scope};
 
 pub mod captcha;
+pub mod complaints;
 pub mod filters;
 pub mod flood;
 pub mod newcomer;
