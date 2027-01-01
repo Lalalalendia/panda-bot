@@ -225,9 +225,9 @@ pub struct Callback {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Interaction {
+pub enum Interaction<'a> {
     Initial { update_id: u64 },
-    Callback(Callback),
+    Callback(&'a Callback),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -270,7 +270,7 @@ impl ReplyPlan {
 fn resolve_interaction(
     key: QueryKey,
     action: Action,
-    interaction: Interaction,
+    interaction: Interaction<'_>,
     now: u64,
 ) -> Result<(u64, ReplyTarget), Denial> {
     match interaction {
@@ -344,7 +344,7 @@ impl Session {
         snapshot: &Snapshot,
         proof: &CommandAccess<'_>,
         action: Action,
-        interaction: Interaction,
+        interaction: Interaction<'_>,
         now: u64,
         mut entropy: impl FnMut() -> u64,
     ) -> Result<ReplyPlan, Denial> {

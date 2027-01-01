@@ -104,7 +104,7 @@ fn session(
     )
 }
 
-fn initial() -> Interaction {
+fn initial() -> Interaction<'static> {
     Interaction::Initial { update_id: 1 }
 }
 
@@ -239,7 +239,7 @@ fn search_preserves_tor_relevance_after_public_scope_filter() -> Result<(), Deni
         &state,
         &auth,
         action,
-        Interaction::Callback(callback(access.key, action)),
+        Interaction::Callback(&callback(access.key, action)),
         NOW,
         || 0,
     )?;
@@ -362,7 +362,8 @@ fn another_book_excludes_previous_only_if_possible() -> Result<(), Denial> {
     let command = Command::Random;
     let auth = proof(&command, access);
     let action = Action::Random { previous: Some(2) };
-    let interaction = Interaction::Callback(callback(access.key, action));
+    let callback = callback(access.key, action);
+    let interaction = Interaction::Callback(&callback);
     let view = session(&state, &auth, &[row(1), row(2), row(3)])?;
     for (word, expected) in [(0, 1), (1, 3)] {
         let reply = view.plan_reply(&state, &auth, action, interaction, NOW, || word)?;
@@ -441,7 +442,7 @@ fn callbacks_require_exact_actor_action_owned_message_and_unused_state() -> Resu
                 &state,
                 &auth,
                 action,
-                Interaction::Callback(changed),
+                Interaction::Callback(&changed),
                 NOW,
                 || 0
             ),
