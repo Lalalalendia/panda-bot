@@ -1,4 +1,12 @@
 //! Shared runtime. A binary is permanently bound to one profile.
+pub mod delivery;
+mod http_client;
+pub mod inbox;
+pub mod tor_delivery;
+pub mod tor_http;
+pub mod tor_inbox;
+pub mod worker_gateway;
+
 pub use panda_contracts::{Environment, Profile, Scope};
 use std::ffi::OsString;
 use std::process::ExitCode;

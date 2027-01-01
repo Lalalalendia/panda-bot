@@ -11,6 +11,7 @@ pub mod conversion_report;
 pub mod directory;
 pub mod directory_placements;
 pub mod discussions;
+pub mod guard;
 pub mod guard_report;
 pub mod overlap;
 pub mod partnership_posts;
