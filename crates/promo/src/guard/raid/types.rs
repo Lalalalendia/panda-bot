@@ -114,11 +114,28 @@ impl Context {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Phase {
     Normal,
-    Suspected { incident: u64, since: u64, strong_since: Option<u64>, until: u64 },
-    Enhanced { incident: u64, until: u64 },
-    Recovery { incident: u64, until: u64 },
-    ManualPause { incident: u64, until: u64 },
-    ManualEnhanced { incident: u64, until: u64 },
+    Suspected {
+        incident: u64,
+        since: u64,
+        strong_since: Option<u64>,
+        until: u64,
+    },
+    Enhanced {
+        incident: u64,
+        until: u64,
+    },
+    Recovery {
+        incident: u64,
+        until: u64,
+    },
+    ManualPause {
+        incident: u64,
+        until: u64,
+    },
+    ManualEnhanced {
+        incident: u64,
+        until: u64,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -3,7 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::{Config, Counts, Kind, Problem, Window, MAX_FACTS};
 
 pub(super) fn measure(config: Config, window: Window<'_>, now: u64) -> Result<Counts, Problem> {
-    if !window.complete || window.end != now || window.start.checked_add(config.window) != Some(now) {
+    if !window.complete || window.end != now || window.start.checked_add(config.window) != Some(now)
+    {
         return Err(Problem::Coverage);
     }
     if window.facts.len() > MAX_FACTS {
@@ -54,7 +55,8 @@ pub(super) fn measure(config: Config, window: Window<'_>, now: u64) -> Result<Co
         campaigns: campaigns.len(),
         ..Counts::default()
     };
-    result.burst = result.joins >= config.join_threshold || result.requests >= config.request_threshold;
+    result.burst =
+        result.joins >= config.join_threshold || result.requests >= config.request_threshold;
     if let Some(baseline) = window.baseline {
         if baseline.community != config.community
             || baseline.policy_revision != config.policy_revision
@@ -71,7 +73,8 @@ pub(super) fn measure(config: Config, window: Window<'_>, now: u64) -> Result<Co
             result.abnormal = (result.joins >= config.join_threshold
                 && result.joins >= baseline.expected_joins.max(1) * config.baseline_ratio)
                 || (result.requests >= config.request_threshold
-                    && result.requests >= baseline.expected_requests.max(1) * config.baseline_ratio);
+                    && result.requests
+                        >= baseline.expected_requests.max(1) * config.baseline_ratio);
         }
     }
     // A burst alone, including a popular book launch, is never strong evidence.

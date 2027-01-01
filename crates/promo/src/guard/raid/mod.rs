@@ -10,7 +10,12 @@ use super::Mode;
 use machine::{expired, recover, transition, validate};
 
 fn evaluation(status: Status, counts: Counts, next: Option<State>, notify: bool) -> Evaluation {
-    Evaluation { status, counts, next, notify }
+    Evaluation {
+        status,
+        counts,
+        next,
+        notify,
+    }
 }
 
 /// Pure computation from the latest authoritative window and stored incident.
@@ -22,7 +27,12 @@ pub fn evaluate(config: Config, context: Context, state: State, window: Window<'
         return evaluation(Status::Unavailable(problem), empty, None, false);
     }
     if state.policy_revision != config.policy_revision {
-        return evaluation(Status::Unavailable(Problem::State), empty, Some(recover(state, config, context.now)), false);
+        return evaluation(
+            Status::Unavailable(Problem::State),
+            empty,
+            Some(recover(state, config, context.now)),
+            false,
+        );
     }
     if let Some(next) = expired(state, config, context.now) {
         return evaluation(Status::Quiet, empty, Some(next), false);
@@ -36,11 +46,18 @@ pub fn evaluate(config: Config, context: Context, state: State, window: Window<'
         return evaluation(Status::Disabled, empty, next, false);
     }
     if state.phase.enhanced()
-        && (!config.allow_enhanced || !context.can_enhance
-            || (matches!(state.phase, Phase::Enhanced { .. }) && context.policy.modes.raid != Mode::Automatic)
+        && (!config.allow_enhanced
+            || !context.can_enhance
+            || (matches!(state.phase, Phase::Enhanced { .. })
+                && context.policy.modes.raid != Mode::Automatic)
             || (matches!(state.phase, Phase::ManualEnhanced { .. }) && !config.allow_manual))
     {
-        return evaluation(Status::Unavailable(Problem::Authority), empty, Some(recover(state, config, context.now)), false);
+        return evaluation(
+            Status::Unavailable(Problem::Authority),
+            empty,
+            Some(recover(state, config, context.now)),
+            false,
+        );
     }
     let counts = match counts::measure(config, window, context.now) {
         Ok(counts) => counts,
@@ -55,7 +72,8 @@ pub fn evaluate(config: Config, context: Context, state: State, window: Window<'
             return evaluation(Status::Unavailable(problem), empty, next, false);
         }
     };
-    let alert = counts.burst || counts.violating_users >= config.violation_threshold
+    let alert = counts.burst
+        || counts.violating_users >= config.violation_threshold
         || counts.campaigns >= config.campaign_threshold;
     let status = if counts.corroborated {
         Status::StrongEvidence
@@ -66,28 +84,61 @@ pub fn evaluate(config: Config, context: Context, state: State, window: Window<'
     };
     let now = context.now;
     let next = match state.phase {
-        Phase::Normal if alert => Some(transition(state, config, now, Phase::Suspected {
-            incident: state.version + 1,
-            since: now,
-            strong_since: counts.corroborated.then_some(now),
-            until: now + config.incident_ttl,
-        })),
+        Phase::Normal if alert => Some(transition(
+            state,
+            config,
+            now,
+            Phase::Suspected {
+                incident: state.version + 1,
+                since: now,
+                strong_since: counts.corroborated.then_some(now),
+                until: now + config.incident_ttl,
+            },
+        )),
         Phase::Suspected { .. } if !alert => Some(recover(state, config, now)),
-        Phase::Suspected { incident, since, strong_since, until } => {
+        Phase::Suspected {
+            incident,
+            since,
+            strong_since,
+            until,
+        } => {
             let confirmed = strong_since.is_some_and(|start| {
                 now - start >= config.confirm_after && now - start <= config.window
             });
-            if counts.corroborated && confirmed && context.policy.modes.raid == Mode::Automatic
-                && config.allow_enhanced && context.can_enhance {
-                Some(transition(state, config, now, Phase::Enhanced { incident, until }))
+            if counts.corroborated
+                && confirmed
+                && context.policy.modes.raid == Mode::Automatic
+                && config.allow_enhanced
+                && context.can_enhance
+            {
+                Some(transition(
+                    state,
+                    config,
+                    now,
+                    Phase::Enhanced { incident, until },
+                ))
             } else {
                 let next_strong = if counts.corroborated {
-                    Some(strong_since.filter(|start| now - *start <= config.window).unwrap_or(now))
+                    Some(
+                        strong_since
+                            .filter(|start| now - *start <= config.window)
+                            .unwrap_or(now),
+                    )
                 } else {
                     None
                 };
                 if next_strong != strong_since {
-                    Some(transition(state, config, now, Phase::Suspected { incident, since, strong_since: next_strong, until }))
+                    Some(transition(
+                        state,
+                        config,
+                        now,
+                        Phase::Suspected {
+                            incident,
+                            since,
+                            strong_since: next_strong,
+                            until,
+                        },
+                    ))
                 } else {
                     None
                 }
@@ -138,7 +189,8 @@ pub fn manual(
     if until <= now || until - now > config.incident_ttl {
         return Err(Problem::Clock);
     }
-    if matches!(command, Manual::Enhance { .. }) && (!config.allow_enhanced || !context.can_enhance) {
+    if matches!(command, Manual::Enhance { .. }) && (!config.allow_enhanced || !context.can_enhance)
+    {
         return Err(Problem::Authority);
     }
     let incident = state.phase.incident().unwrap_or(state.version + 1);

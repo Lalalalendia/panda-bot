@@ -45,16 +45,28 @@ pub(super) fn validate(config: Config, context: Context, state: State) -> Result
     if state.updated_at > context.now || context.now > u64::MAX - MAX_PERIOD {
         return Err(Problem::Clock);
     }
-    if state.phase.incident().is_some_and(|id| id == 0 || id > state.version)
-        || state.phase.expires().is_some_and(|until| {
-            until <= state.updated_at || until - state.updated_at > MAX_PERIOD
-        })
+    if state
+        .phase
+        .incident()
+        .is_some_and(|id| id == 0 || id > state.version)
+        || state
+            .phase
+            .expires()
+            .is_some_and(|until| until <= state.updated_at || until - state.updated_at > MAX_PERIOD)
     {
         return Err(Problem::State);
     }
-    if let Phase::Suspected { since, strong_since, until, .. } = state.phase {
-        if since > state.updated_at || until - since > MAX_PERIOD
-            || strong_since.is_some_and(|strong| strong < since || strong > state.updated_at) {
+    if let Phase::Suspected {
+        since,
+        strong_since,
+        until,
+        ..
+    } = state.phase
+    {
+        if since > state.updated_at
+            || until - since > MAX_PERIOD
+            || strong_since.is_some_and(|strong| strong < since || strong > state.updated_at)
+        {
             return Err(Problem::State);
         }
     }
@@ -72,10 +84,13 @@ pub(super) fn transition(state: State, config: Config, now: u64, phase: Phase) -
 }
 
 pub(super) fn recover(state: State, config: Config, now: u64) -> State {
-    let phase = state.phase.incident().map_or(Phase::Normal, |incident| Phase::Recovery {
-        incident,
-        until: now + config.cooldown,
-    });
+    let phase = state
+        .phase
+        .incident()
+        .map_or(Phase::Normal, |incident| Phase::Recovery {
+            incident,
+            until: now + config.cooldown,
+        });
     transition(state, config, now, phase)
 }
 
