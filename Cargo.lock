@@ -652,6 +652,7 @@ name = "panda-promo"
 version = "0.1.0"
 dependencies = [
  "panda-core",
+ "serde_json",
 ]
 
 [[package]]

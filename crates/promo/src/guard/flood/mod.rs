@@ -46,6 +46,14 @@ impl FloodTracker {
         self.chats.values().map(ChatState::len).sum()
     }
 
+    /// Drop state after disconnect, binding/coverage change or uncertain
+    /// authoritative commit. No stale history may survive a lost fence.
+    pub fn invalidate(&mut self, community: Community) {
+        if community.valid() {
+            self.chats.remove(&key(community));
+        }
+    }
+
     fn advance(&mut self, now: u64) -> bool {
         if self.last_now.is_some_and(|last| now < last) {
             return false;

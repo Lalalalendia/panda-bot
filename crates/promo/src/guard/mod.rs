@@ -7,6 +7,7 @@ pub mod complaints;
 pub mod coordinator;
 pub mod filters;
 pub mod flood;
+pub mod ingress;
 pub mod memory;
 pub mod newcomer;
 pub mod policy;
