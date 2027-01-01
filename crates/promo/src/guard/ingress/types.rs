@@ -20,7 +20,8 @@ impl Partition {
     pub(super) fn valid(self) -> bool {
         self.endpoint.scope.profile == Profile::Promo
             && self.endpoint.bot_id.get() <= MAX_ID
-            && self.chat_id < 0 && self.chat_id.unsigned_abs() <= MAX_ID
+            && self.chat_id < 0
+            && self.chat_id.unsigned_abs() <= MAX_ID
             && self.binding_revision.get() <= i64::MAX as u64
     }
 }
@@ -49,7 +50,8 @@ impl Binding {
         if self.only_test_chat != expected {
             return Err(Problem::Binding);
         }
-        if self.observed_at > self.now || self.now >= self.valid_until
+        if self.observed_at > self.now
+            || self.now >= self.valid_until
             || self.valid_until - self.observed_at > MAX_FRESHNESS
         {
             return Err(Problem::Stale);
@@ -84,14 +86,16 @@ impl Committed<'_> {
         if self.key.partition != binding.partition {
             return Err(Problem::Binding);
         }
-        if !self.committed_and_claimed || self.key.update_id != self.update.id
+        if !self.committed_and_claimed
+            || self.key.update_id != self.update.id
             || self.update.id >= MAX_ID
             || self.key.inbox_id.get() > i64::MAX as u64
             || self.key.claim_generation.get() > i64::MAX as u64
         {
             return Err(Problem::Uncommitted);
         }
-        if self.lease_observed_at > binding.now || binding.now >= self.lease_valid_until
+        if self.lease_observed_at > binding.now
+            || binding.now >= self.lease_valid_until
             || self.lease_valid_until - self.lease_observed_at > MAX_FRESHNESS
         {
             return Err(Problem::Stale);
@@ -192,27 +196,46 @@ pub struct Message {
 }
 
 impl Message {
-    pub fn id(&self) -> i64 { self.id }
-    pub fn sender(&self) -> Sender { self.sender }
-    pub fn kind(&self) -> MessageKind { self.kind }
-    pub fn complete(&self) -> bool { self.complete }
-    pub fn provenance(&self) -> Provenance { self.provenance }
-    pub fn published_at(&self) -> u64 { self.published_at }
-    pub fn revision_at(&self) -> u64 { self.revision_at }
-    pub fn is_edit(&self) -> bool { self.is_edit }
+    pub fn id(&self) -> i64 {
+        self.id
+    }
+    pub fn sender(&self) -> Sender {
+        self.sender
+    }
+    pub fn kind(&self) -> MessageKind {
+        self.kind
+    }
+    pub fn complete(&self) -> bool {
+        self.complete
+    }
+    pub fn provenance(&self) -> Provenance {
+        self.provenance
+    }
+    pub fn published_at(&self) -> u64 {
+        self.published_at
+    }
+    pub fn revision_at(&self) -> u64 {
+        self.revision_at
+    }
+    pub fn is_edit(&self) -> bool {
+        self.is_edit
+    }
 
     pub(super) fn entities(&self) -> Vec<crate::guard::filters::Entity<'_>> {
         use crate::guard::filters::{Entity, EntityKind};
-        self.entities.iter().map(|entity| Entity {
-            offset: entity.offset,
-            length: entity.length,
-            kind: match &entity.kind {
-                OwnedKind::Url => EntityKind::Url,
-                OwnedKind::TextLink(target) => EntityKind::TextLink(target),
-                OwnedKind::Other => EntityKind::Other,
-                OwnedKind::Unsupported => EntityKind::Unsupported,
-            },
-        }).collect()
+        self.entities
+            .iter()
+            .map(|entity| Entity {
+                offset: entity.offset,
+                length: entity.length,
+                kind: match &entity.kind {
+                    OwnedKind::Url => EntityKind::Url,
+                    OwnedKind::TextLink(target) => EntityKind::TextLink(target),
+                    OwnedKind::Other => EntityKind::Other,
+                    OwnedKind::Unsupported => EntityKind::Unsupported,
+                },
+            })
+            .collect()
     }
 }
 
@@ -231,8 +254,12 @@ pub struct Decoded {
 }
 
 impl Decoded {
-    pub fn key(&self) -> RowKey { self.key }
-    pub fn event(&self) -> &Event { &self.event }
+    pub fn key(&self) -> RowKey {
+        self.key
+    }
+    pub fn event(&self) -> &Event {
+        &self.event
+    }
     pub fn route(&self) -> Route {
         match &self.event {
             Event::Message(_) => Route::Message,

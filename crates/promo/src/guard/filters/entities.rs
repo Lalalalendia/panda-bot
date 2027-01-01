@@ -26,7 +26,10 @@ pub(in crate::guard) struct LinkSpan<'a> {
     pub target: &'a str,
 }
 
-pub(in crate::guard) fn link_spans<'a>(text: &'a str, entities: &[Entity<'a>]) -> Result<Vec<LinkSpan<'a>>, ()> {
+pub(in crate::guard) fn link_spans<'a>(
+    text: &'a str,
+    entities: &[Entity<'a>],
+) -> Result<Vec<LinkSpan<'a>>, ()> {
     if text.len() > MAX_TEXT_BYTES || entities.len() > MAX_ENTITIES {
         return Err(());
     }
@@ -60,9 +63,15 @@ pub(in crate::guard) fn link_spans<'a>(text: &'a str, entities: &[Entity<'a>]) -
     if links.windows(2).any(|w| w[0].1 > w[1].0) {
         return Err(());
     }
-    Ok(links.into_iter().map(|(start, end, target)| LinkSpan { start, end, target }).collect())
+    Ok(links
+        .into_iter()
+        .map(|(start, end, target)| LinkSpan { start, end, target })
+        .collect())
 }
 
 pub(super) fn targets<'a>(text: &'a str, entities: &[Entity<'a>]) -> Result<Vec<&'a str>, ()> {
-    Ok(link_spans(text, entities)?.into_iter().map(|link| link.target).collect())
+    Ok(link_spans(text, entities)?
+        .into_iter()
+        .map(|link| link.target)
+        .collect())
 }
