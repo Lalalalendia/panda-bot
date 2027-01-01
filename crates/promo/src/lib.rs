@@ -13,6 +13,7 @@ pub mod directory_placements;
 pub mod discussions;
 pub mod guard_report;
 pub mod overlap;
+pub mod partnerships;
 pub mod polls;
 pub mod public_digest;
 pub mod showcase;
