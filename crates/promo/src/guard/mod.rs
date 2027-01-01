@@ -3,6 +3,7 @@ use panda_core::{Profile, Scope};
 
 pub mod flood;
 pub mod policy;
+pub mod scam;
 pub mod spam;
 
 pub const MAX_SIGNALS: usize = 64;
