@@ -63,8 +63,8 @@ pub fn poll(inbox: &mut impl Inbox, poller: &mut impl Poller) -> Result<usize, P
         remaining -= update.payload.len();
         next = update.id + 1;
     }
-    if !batch.is_empty() {
-        inbox.commit(cursor, &batch, next)?;
-    }
+    // Even an empty poll releases its generation and records liveness.
+    // Its next offset remains the last committed one.
+    inbox.commit(cursor, &batch, next)?;
     Ok(batch.len())
 }

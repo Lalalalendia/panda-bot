@@ -166,6 +166,7 @@ fn all_receipts_recorded_without_blind_retry() -> Result<(), Failure> {
 struct Store {
     offset: u64,
     persisted: Vec<u64>,
+    commits: usize,
     fail: bool,
 }
 
@@ -183,6 +184,7 @@ impl Inbox for Store {
             return Err(PollError::Conflict);
         }
         self.persisted.extend(batch.iter().map(|u| u.id));
+        self.commits += 1;
         self.offset = next;
         Ok(())
     }
@@ -234,6 +236,7 @@ fn committed_cursor_survives_replay() -> Result<(), PollError> {
     assert_eq!(poll(&mut db, &mut tg)?, 0);
     assert_eq!(tg.polls, [0, 0, 6]);
     assert_eq!(db.persisted, [3, 5]);
+    assert_eq!(db.commits, 2, "empty poll must release its lease");
     Ok(())
 }
 
