@@ -170,6 +170,11 @@ pub struct Approval<'a> {
     pub not_withdrawn: bool,
 }
 
+pub struct Approvals<'a> {
+    pub source: Approval<'a>,
+    pub destination: Approval<'a>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Request {
     pub placement: Placement,
@@ -187,12 +192,12 @@ pub fn plan(
     fresh_preview: &Preview,
     pair: PairProof,
     policy: &autopost::Policy,
-    source: Approval<'_>,
-    destination: Approval<'_>,
+    approvals: Approvals<'_>,
     grant: &Authority<Request>,
     existing: Option<ExistingIntent>,
     now: u64,
 ) -> Result<Intent, Denial> {
+    let Approvals { source, destination } = approvals;
     let placement = fresh_preview.placement;
     check(placement, pair, now)?;
     autopost::check_common_policy(policy, placement.context, now)?;
