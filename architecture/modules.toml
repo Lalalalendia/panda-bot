@@ -1,0 +1,7 @@
+# Allowed internal dependencies. External dependencies require explicit review.
+[modules]
+contracts = []
+core = ["contracts"]
+admin = ["core"]
+promo = ["core"]
+tor = ["core"]

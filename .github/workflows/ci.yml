@@ -1,0 +1,46 @@
+name: Panda CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 2 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: panda-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  rules:
+    name: Repository rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 -B -m unittest discover -s tests -v
+      - name: Validate files and migration history
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+        run: python3 -B tools/rules.py "$BASE"
+  rust:
+    name: Rust workspace
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - name: Isolated entry points
+        run: |
+          for profile in admin tor promo; do
+            cargo build --locked -p "panda-$profile"
+            output=$(target/debug/panda-"$profile" --check)
+            [[ "$output" == "panda-$profile "*' offline' ]]
+            if target/debug/panda-"$profile" --live; then exit 1; fi
+          done

@@ -1,0 +1,13 @@
+[package]
+name = "panda-promo"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+panda-core = { path = "../core" }
+serde_json = "1"
