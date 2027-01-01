@@ -2,12 +2,17 @@
 use crate::delivery::Endpoint;
 use std::num::NonZeroU64;
 
+pub(crate) const LIMIT: u8 = 50;
+const MAX_PAYLOAD_BYTES: usize = 8 * 1024 * 1024;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PollError {
     Conflict,
     Unavailable,
     InvalidBatch,
     WebhookActive,
+    Unauthorized,
+    Protocol,
 }
 
 pub struct Update {
@@ -23,7 +28,7 @@ pub struct Cursor {
 }
 
 pub trait Inbox {
-    /// Read the committed offset under the active poller's fencing generation.
+    /// Claim a lease and read the committed offset under its fencing generation.
     fn cursor(&self, endpoint: Endpoint) -> Result<Cursor, PollError>;
     /// One transaction checks generation and previous offset, inserts unique
     /// (endpoint, update_id) rows, and advances the cursor, or rolls back all.
@@ -36,23 +41,24 @@ pub trait Poller {
     fn updates(&mut self, offset: u64, limit: u8) -> Result<Vec<Update>, PollError>;
 }
 
-pub fn poll(inbox: &mut impl Inbox, poller: &mut impl Poller) -> Result<usize, PollError> {
-    const LIMIT: u8 = 50;
-    let endpoint = poller.endpoint();
-    let cursor = inbox.cursor(endpoint)?;
-    if cursor.endpoint != endpoint || cursor.offset > i64::MAX as u64 {
-        return Err(PollError::Conflict);
-    }
-    if poller.webhook_active()? {
-        return Err(PollError::WebhookActive);
-    }
-    let batch = poller.updates(cursor.offset, LIMIT)?;
-    if batch.len() > usize::from(LIMIT) {
+pub(crate) fn valid_endpoint(endpoint: Endpoint) -> bool {
+    endpoint.bot_id.get() <= i64::MAX as u64
+}
+
+pub(crate) fn valid_cursor(cursor: Cursor, endpoint: Endpoint) -> bool {
+    cursor.endpoint == endpoint
+        && valid_endpoint(endpoint)
+        && cursor.generation.get() <= i64::MAX as u64
+        && cursor.offset <= i64::MAX as u64
+}
+
+pub(crate) fn checked_next_offset(offset: u64, batch: &[Update]) -> Result<u64, PollError> {
+    if offset > i64::MAX as u64 || batch.len() > usize::from(LIMIT) {
         return Err(PollError::InvalidBatch);
     }
-    let mut next = cursor.offset;
-    let mut remaining = 8 * 1024 * 1024;
-    for update in &batch {
+    let mut next = offset;
+    let mut remaining = MAX_PAYLOAD_BYTES;
+    for update in batch {
         if update.id < next
             || update.id >= i64::MAX as u64
             || update.payload.is_empty()
@@ -63,6 +69,23 @@ pub fn poll(inbox: &mut impl Inbox, poller: &mut impl Poller) -> Result<usize, P
         remaining -= update.payload.len();
         next = update.id + 1;
     }
+    Ok(next)
+}
+
+pub fn poll(inbox: &mut impl Inbox, poller: &mut impl Poller) -> Result<usize, PollError> {
+    let endpoint = poller.endpoint();
+    if !valid_endpoint(endpoint) {
+        return Err(PollError::Conflict);
+    }
+    let cursor = inbox.cursor(endpoint)?;
+    if !valid_cursor(cursor, endpoint) {
+        return Err(PollError::Conflict);
+    }
+    if poller.webhook_active()? {
+        return Err(PollError::WebhookActive);
+    }
+    let batch = poller.updates(cursor.offset, LIMIT)?;
+    let next = checked_next_offset(cursor.offset, &batch)?;
     // Even an empty poll releases its generation and records liveness.
     // Its next offset remains the last committed one.
     inbox.commit(cursor, &batch, next)?;
