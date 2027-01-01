@@ -1,6 +1,8 @@
 name: Gateway contract
 on:
   pull_request:
+  schedule:
+    - cron: "31 2 * * *"
   push:
     branches: [main]
 permissions:
