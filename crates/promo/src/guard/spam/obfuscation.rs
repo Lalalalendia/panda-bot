@@ -24,4 +24,3 @@ pub fn hides_characters_in_words(text: &str) -> bool {
     }
     false
 }
-

@@ -157,14 +157,7 @@ fn combination_is_review_only_and_evidence_has_no_raw_text() -> Result<(), Confi
 fn correlated_indicators_do_not_multiply_evidence() -> Result<(), ConfigError> {
     let (o, p, a, settings) = fixture();
     let rules = compile(settings)?;
-    let result = assess(
-        &rules,
-        o,
-        p,
-        a,
-        facts(o, "bo\u{200B}ok", 4),
-        feed(&[]),
-    );
+    let result = assess(&rules, o, p, a, facts(o, "bo\u{200B}ok", 4), feed(&[]));
     assert_eq!(result.status, Status::NoCombination);
     assert_eq!(result.indicators.len(), 2);
     let s = [
@@ -378,15 +371,27 @@ fn phrase_rules_require_whole_words_and_valid_unique_ids() -> Result<(), ConfigE
     assert_eq!(result.status, Status::NoCombination);
     assert!(result.phrase_ids.is_empty());
     let phrases = [
-        Phrase { id: 1, text: "remote work" },
-        Phrase { id: 2, text: "REMOTE WORK!" },
+        Phrase {
+            id: 1,
+            text: "remote work",
+        },
+        Phrase {
+            id: 2,
+            text: "REMOTE WORK!",
+        },
     ];
     assert!(matches!(
         Rules::compile(settings, &phrases),
         Err(ConfigError::DuplicatePhrase)
     ));
     assert!(matches!(
-        Rules::compile(settings, &[Phrase { id: 1, text: "work" }]),
+        Rules::compile(
+            settings,
+            &[Phrase {
+                id: 1,
+                text: "work"
+            }]
+        ),
         Err(ConfigError::InvalidPhrase)
     ));
     let mut invalid = settings;
@@ -407,7 +412,12 @@ fn copied_splitter_is_narrow_and_never_enough_by_itself() -> Result<(), ConfigEr
         assert_eq!(result.indicators, vec![Indicator::HiddenWordSplitter]);
         assert_eq!(result.status, Status::NoCombination);
     }
-    for text in ["ab\u{200D}cd", "ab\u{200C}cd", "אב\u{200F}cd", "\u{200B} book"] {
+    for text in [
+        "ab\u{200D}cd",
+        "ab\u{200C}cd",
+        "אב\u{200F}cd",
+        "\u{200B} book",
+    ] {
         let result = assess(&rules, o, p, a, facts(o, text, 0), feed(&[]));
         assert!(result.indicators.is_empty());
     }
@@ -415,7 +425,8 @@ fn copied_splitter_is_narrow_and_never_enough_by_itself() -> Result<(), ConfigEr
 }
 
 #[test]
-fn list_conflicts_and_revoked_permissions_never_create_delete_candidate() -> Result<(), ConfigError> {
+fn list_conflicts_and_revoked_permissions_never_create_delete_candidate() -> Result<(), ConfigError>
+{
     let (o, p, mut a, settings) = fixture();
     let rules = compile(settings)?;
     let s = [signal(o, Reason::ProhibitedLink, Evidence::ExplicitRule(9))];

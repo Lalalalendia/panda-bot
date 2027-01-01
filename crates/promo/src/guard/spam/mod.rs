@@ -203,7 +203,9 @@ pub fn assess(
     indicators.sort_unstable();
     indicators.dedup();
 
-    let families = indicators.iter().fold(0u8, |mask, item| mask | item.family());
+    let families = indicators
+        .iter()
+        .fold(0u8, |mask, item| mask | item.family());
     if families.count_ones() < u32::from(rules.settings.min_families) {
         return Assessment {
             status: Status::NoCombination,
