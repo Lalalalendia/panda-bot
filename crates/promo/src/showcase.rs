@@ -17,6 +17,7 @@ const MAX_FACET_BYTES: usize = 800;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Feed {
     Books,
+    Search,
     LatestAdded,
     RecentUpdates,
     Popular { from: u64, to: u64 },
@@ -153,7 +154,7 @@ fn valid_selection(selection: Selection) -> bool {
     }
 }
 
-fn verify_access(
+pub(crate) fn verify_access(
     snapshot: &Snapshot,
     key: QueryKey,
     access: &Access,
@@ -218,6 +219,19 @@ pub struct Showcase {
 }
 
 impl Showcase {
+    pub(crate) fn eligible_books(
+        &self,
+        snapshot: &Snapshot,
+        access: &Access,
+        now: u64,
+    ) -> Result<&[BookRef], Denial> {
+        verify_access(snapshot, self.key, access, now)?;
+        if now >= self.valid_until || snapshot.selection != self.selection {
+            return Err(Denial::Stale);
+        }
+        Ok(&self.books)
+    }
+
     /// This is a read-only proposal, not a callback or a delivery permission.
     /// The adapter must recheck each book before rendering the F53 card.
     pub fn page(
@@ -227,10 +241,7 @@ impl Showcase {
         cursor: Option<Cursor>,
         now: u64,
     ) -> Result<Page, Denial> {
-        verify_access(snapshot, self.key, access, now)?;
-        if now >= self.valid_until || snapshot.selection != self.selection {
-            return Err(Denial::Stale);
-        }
+        self.eligible_books(snapshot, access, now)?;
         let start = match cursor {
             Some(value) if value.key == self.key && value.offset < self.books.len() => value.offset,
             Some(_) => return Err(Denial::InvalidCursor),
@@ -260,7 +271,9 @@ fn valid_order(feed: Feed, rows: &[Candidate<'_>]) -> bool {
                     .windows(2)
                     .all(|pair| pair[0].book_id > pair[1].book_id)
         }
-        Feed::Books | Feed::RecentUpdates => rows.iter().all(|row| row.rank.is_none()),
+        Feed::Books | Feed::Search | Feed::RecentUpdates => {
+            rows.iter().all(|row| row.rank.is_none())
+        }
     }
 }
 

@@ -2,6 +2,7 @@
 
 pub mod autopost;
 pub mod book_card;
+pub mod book_commands;
 pub mod community;
 pub mod community_settings;
 pub mod public_digest;
