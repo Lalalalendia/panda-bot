@@ -3,10 +3,12 @@
 
 use crate::{
     autopost::{
-        check_authority, check_common_policy, check_enqueue_fence, Authority, Denial, ExistingIntent,
-        Policy, PostContext, Purpose, Source, Template, Trigger,
+        check_authority, check_common_policy, check_enqueue_fence, Authority, Denial,
+        ExistingIntent, Policy, PostContext, Purpose, Source, Template, Trigger,
     },
-    book_card::{escaped, truncate, units, valid_text, PublicBook, PublicOrigin, Visibility, TEXT_LIMIT},
+    book_card::{
+        escaped, truncate, units, valid_text, PublicBook, PublicOrigin, Visibility, TEXT_LIMIT,
+    },
     community_settings::Selection,
 };
 use std::collections::BTreeSet;
@@ -323,7 +325,10 @@ pub fn prepare_collection(
         }
     }
     builder.line(
-        &format!("Публичных книг в выбранной области: {}", builder.books.len()),
+        &format!(
+            "Публичных книг в выбранной области: {}",
+            builder.books.len()
+        ),
         false,
     );
     builder.finish(policy, request, Some(url))
@@ -367,7 +372,9 @@ pub fn prepare_ranking(
     }
     let mut builder = DigestBuilder::new(
         policy.template,
-        batch.valid_until.min(batch.generated_at.saturating_add(MAX_RANK_AGE)),
+        batch
+            .valid_until
+            .min(batch.generated_at.saturating_add(MAX_RANK_AGE)),
     );
     builder.line(&format!("Популярные книги TOR — {}", period.label()), true);
     builder.line("Подтверждённые уникальные читатели бесплатных глав.", false);

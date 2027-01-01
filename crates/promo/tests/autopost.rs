@@ -1,7 +1,7 @@
 use panda_promo::{
     autopost::{
-        plan_enqueue, prepare_preview, Authority, Denial, ExistingIntent, FirstPublicFact, LedgerState, Policy,
-        PostKey, Preview, Purpose, Request, Source, Template, Trigger, Window,
+        plan_enqueue, prepare_preview, Authority, Denial, ExistingIntent, FirstPublicFact,
+        LedgerState, Policy, PostKey, Preview, Purpose, Request, Source, Template, Trigger, Window,
     },
     book_card::{render_card, CardPreview, PublicBook, PublicOrigin, Visibility},
     community::{ChatKind, Scope},

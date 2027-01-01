@@ -65,10 +65,7 @@ fn fixture() -> (Policy, DigestRequest) {
                 template_revision: 4,
                 schedule_revision: 5,
             },
-            source: DigestSource::Collection {
-                id: 8,
-                revision: 2,
-            },
+            source: DigestSource::Collection { id: 8, revision: 2 },
         },
     )
 }
@@ -124,10 +121,7 @@ fn entry<'a>(book: &'a PublicBook<'a>) -> BookEntry<'a> {
     }
 }
 
-fn collection<'a>(
-    request: DigestRequest,
-    rows: &'a [BookEntry<'a>],
-) -> CollectionBatch<'a> {
+fn collection<'a>(request: DigestRequest, rows: &'a [BookEntry<'a>]) -> CollectionBatch<'a> {
     CollectionBatch {
         request,
         complete: true,
@@ -205,7 +199,9 @@ fn collection_filters_before_count_and_escaping() -> Result<(), Denial> {
     let preview = collection_preview(&policy, request, &rows)?;
     assert_eq!(preview.visible_books().len(), 1);
     assert_eq!(preview.visible_books()[0].id, 1);
-    assert!(preview.html().contains("Публичных книг в выбранной области: 1"));
+    assert!(preview
+        .html()
+        .contains("Публичных книг в выбранной области: 1"));
     assert!(preview.html().contains("&lt;script&gt;"));
     assert!(preview.html().contains("Книга &lt;&amp;&gt;"));
     assert!(!preview.html().contains("HIDDEN"));
@@ -455,10 +451,7 @@ fn collection_revision_or_visibility_change_requires_new_preview() -> Result<(),
         Err(Denial::PreviewChanged)
     );
     let mut changed = request;
-    changed.source = DigestSource::Collection {
-        id: 8,
-        revision: 3,
-    };
+    changed.source = DigestSource::Collection { id: 8, revision: 3 };
     let fresh = collection_preview(&policy, changed, &[entry(&one), entry(&two)])?;
     assert_eq!(
         plan_digest(&policy, &approved, &fresh, &authority(changed), None, NOW),
