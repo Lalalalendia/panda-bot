@@ -83,11 +83,9 @@ impl Capability {
         match self {
             Self::Warn => rights.send,
             Self::Delete => rights.delete,
-            Self::Mute
-            | Self::Kick
-            | Self::TemporaryBan
-            | Self::PermanentBan
-            | Self::Restore => rights.restrict,
+            Self::Mute | Self::Kick | Self::TemporaryBan | Self::PermanentBan | Self::Restore => {
+                rights.restrict
+            }
             Self::BanWithHistory => rights.restrict && rights.delete,
             _ => true,
         }

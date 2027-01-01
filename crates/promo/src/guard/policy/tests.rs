@@ -91,7 +91,11 @@ fn exact_scope_actor_and_versions_are_required() {
     r.community.scope.profile = Profile::Admin;
     assert_eq!(authorize(r, g, c), Err(AccessError::WrongScope));
     r.community = c.community;
-    for actor in [Subject::Unknown, Subject::SenderChat(-42), Subject::User(43)] {
+    for actor in [
+        Subject::Unknown,
+        Subject::SenderChat(-42),
+        Subject::User(43),
+    ] {
         r.actor = actor;
         assert_eq!(authorize(r, g, c), Err(AccessError::UnverifiedActor));
     }
@@ -160,7 +164,10 @@ fn exemptions_are_check_and_subject_specific() {
     let user = Subject::User(7);
     let entries = [entry(c, user, ListEffect::Allow)];
     let s = snapshot(c, &entries);
-    assert_eq!(evaluate_list(user, Check::Captcha, s, c), ListResult::Exempt);
+    assert_eq!(
+        evaluate_list(user, Check::Captcha, s, c),
+        ListResult::Exempt
+    );
     assert_eq!(evaluate_list(user, Check::Flood, s, c), ListResult::NoMatch);
     assert_eq!(
         evaluate_list(Subject::SenderChat(-7), Check::Captcha, s, c),
@@ -250,11 +257,7 @@ fn foreign_incomplete_stale_and_oversized_lists_are_unavailable() {
     );
 }
 
-fn sanction(
-    c: Current,
-    mut access: AccessRequest,
-    action: Action,
-) -> (Intent, TargetFacts) {
+fn sanction(c: Current, mut access: AccessRequest, action: Action) -> (Intent, TargetFacts) {
     access.capability = action.capability();
     let user = Subject::User(7);
     let intent = Intent {
@@ -298,7 +301,10 @@ fn deletion_requires_exact_message_and_fresh_bot_rights() {
     );
     assert_eq!(validate_intent(i, g, c, t), Ok(()));
     t.bot_rights.delete = false;
-    assert_eq!(validate_intent(i, g, c, t), Err(ActionError::MissingBotRights));
+    assert_eq!(
+        validate_intent(i, g, c, t),
+        Err(ActionError::MissingBotRights)
+    );
     t.bot_rights = rights();
     if let Some(message) = &mut t.message {
         message.revision += 1;
@@ -328,9 +334,18 @@ fn administrator_external_sanction_and_stale_target_are_protected() {
 #[test]
 fn temporary_sanctions_cannot_become_indefinite() {
     let (c, r, g) = fixture();
-    for until in [c.now - 1, c.now, c.now + 29, c.now + 30, c.now + 366 * 86400 + 1] {
+    for until in [
+        c.now - 1,
+        c.now,
+        c.now + 29,
+        c.now + 30,
+        c.now + 366 * 86400 + 1,
+    ] {
         let (i, t) = sanction(c, r, Action::Mute { until });
-        assert_eq!(validate_intent(i, g, c, t), Err(ActionError::UnsafeDuration));
+        assert_eq!(
+            validate_intent(i, g, c, t),
+            Err(ActionError::UnsafeDuration)
+        );
     }
     for until in [c.now + 31, c.now + 366 * 86400] {
         let (i, t) = sanction(c, r, Action::Mute { until });

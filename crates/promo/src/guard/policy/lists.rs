@@ -84,9 +84,7 @@ pub fn evaluate_list(
             || entry.entry_id == 0
             || entry.revision == 0
             || entry.reason_id == 0
-            || entry
-                .expires_at
-                .is_some_and(|end| end <= entry.active_from)
+            || entry.expires_at.is_some_and(|end| end <= entry.active_from)
         {
             return ListResult::Unavailable;
         }
