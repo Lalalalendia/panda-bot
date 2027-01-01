@@ -111,7 +111,11 @@ fn filters_and_visibility_precede_limit() -> Result<(), Denial> {
     let showcase = build(&state, &access, &request, &rows)?;
     let first = showcase.page(&state, &access, None, NOW)?;
     assert_eq!(
-        first.books.iter().map(|book| book.book_id).collect::<Vec<_>>(),
+        first
+            .books
+            .iter()
+            .map(|book| book.book_id)
+            .collect::<Vec<_>>(),
         vec![4, 5]
     );
     let next = first.next.ok_or(Denial::InvalidCursor)?;

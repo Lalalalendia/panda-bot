@@ -232,9 +232,7 @@ impl Showcase {
             return Err(Denial::Stale);
         }
         let start = match cursor {
-            Some(value) if value.key == self.key && value.offset < self.books.len() => {
-                value.offset
-            }
+            Some(value) if value.key == self.key && value.offset < self.books.len() => value.offset,
             Some(_) => return Err(Denial::InvalidCursor),
             None => 0,
         };
@@ -258,7 +256,9 @@ fn valid_order(feed: Feed, rows: &[Candidate<'_>]) -> bool {
         }
         Feed::LatestAdded => {
             rows.iter().all(|row| row.rank.is_none())
-                && rows.windows(2).all(|pair| pair[0].book_id > pair[1].book_id)
+                && rows
+                    .windows(2)
+                    .all(|pair| pair[0].book_id > pair[1].book_id)
         }
         Feed::Books | Feed::RecentUpdates => rows.iter().all(|row| row.rank.is_none()),
     }
