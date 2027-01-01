@@ -45,10 +45,7 @@ pub enum AliasPrefix {
 
 pub enum ReferralLink<'a> {
     Registration,
-    Alias {
-        prefix: AliasPrefix,
-        alias: &'a str,
-    },
+    Alias { prefix: AliasPrefix, alias: &'a str },
     Book(u64),
 }
 
@@ -134,11 +131,39 @@ impl PublicUsername {
             return None;
         }
         let name = raw.to_ascii_lowercase();
-        if ["joinchat", "addstickers", "proxy", "socks", "share", "iv", "login", "confirmphone",
-            "setlanguage", "addtheme", "addlist", "boost", "invoice", "giftcode", "contact",
-            "addemoji", "nft", "passport", "resolve", "privatepost", "msg", "web", "c",
-            "settings", "telegram", "login", "premium", "business", "stars",
-        ].contains(&name.as_str()) {
+        if [
+            "joinchat",
+            "addstickers",
+            "proxy",
+            "socks",
+            "share",
+            "iv",
+            "login",
+            "confirmphone",
+            "setlanguage",
+            "addtheme",
+            "addlist",
+            "boost",
+            "invoice",
+            "giftcode",
+            "contact",
+            "addemoji",
+            "nft",
+            "passport",
+            "resolve",
+            "privatepost",
+            "msg",
+            "web",
+            "c",
+            "settings",
+            "telegram",
+            "login",
+            "premium",
+            "business",
+            "stars",
+        ]
+        .contains(&name.as_str())
+        {
             return None;
         }
         Some(Self(name))

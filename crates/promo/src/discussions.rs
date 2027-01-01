@@ -87,12 +87,7 @@ fn fresh(observed_at: u64, valid_until: u64, now: u64) -> bool {
     observed_at <= now && now < valid_until
 }
 
-fn check_side(
-    scope: Scope,
-    revision: u64,
-    side: Side,
-    now: u64,
-) -> Result<(), Denial> {
+fn check_side(scope: Scope, revision: u64, side: Side, now: u64) -> Result<(), Denial> {
     if scope != side.scope {
         return Err(Denial::WrongScope);
     }
@@ -128,11 +123,7 @@ impl Verified {
 
 /// A logical association is never established by a native link alone.
 /// TOR supplies current independent approvals and enforces durable CAS.
-pub fn verify(
-    relation: Relation,
-    proof: Proof,
-    now: u64,
-) -> Result<Verified, Denial> {
+pub fn verify(relation: Relation, proof: Proof, now: u64) -> Result<Verified, Denial> {
     if relation != proof.relation {
         return Err(Denial::WrongScope);
     }
@@ -384,15 +375,12 @@ pub struct UnlinkProof {
 
 /// Either authorized side can withdraw its consent even if native linkage
 /// or public visibility has changed. Only the logical TOR relation changes.
-pub fn plan_unlink(
-    relation: Relation,
-    proof: UnlinkProof,
-    now: u64,
-) -> Result<Relation, Denial> {
+pub fn plan_unlink(relation: Relation, proof: UnlinkProof, now: u64) -> Result<Relation, Denial> {
     if proof.expected != relation {
         return Err(Denial::Stale);
     }
-    if proof.withdrawing_side != relation.group && Some(proof.withdrawing_side) != relation.channel {
+    if proof.withdrawing_side != relation.group && Some(proof.withdrawing_side) != relation.channel
+    {
         return Err(Denial::WrongScope);
     }
     if !fresh(proof.observed_at, proof.valid_until, now) {

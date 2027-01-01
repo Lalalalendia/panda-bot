@@ -1,8 +1,7 @@
 use panda_promo::{
     attribution::{
-        own_referral_url, plan_issue, resolve_campaign, AliasPrefix, Campaign, CampaignId,
-        Denial, IssueProof, PublicUsername, ReferralLink, ReferralProof, ResolveProof, Target,
-        TargetProof,
+        own_referral_url, plan_issue, resolve_campaign, AliasPrefix, Campaign, CampaignId, Denial,
+        IssueProof, PublicUsername, ReferralLink, ReferralProof, ResolveProof, Target, TargetProof,
     },
     book_card::PublicOrigin,
     community::Scope,
@@ -93,7 +92,10 @@ fn existing_referral_paths_and_exact_alias_are_preserved() -> Result<(), Denial>
         own_referral_url(
             &origin,
             &proof,
-            ReferralLink::Alias { prefix: AliasPrefix::Go, alias: "reader-12" },
+            ReferralLink::Alias {
+                prefix: AliasPrefix::Go,
+                alias: "reader-12"
+            },
             NOW,
         )?,
         "https://books.example/go/reader-12"
@@ -102,7 +104,10 @@ fn existing_referral_paths_and_exact_alias_are_preserved() -> Result<(), Denial>
         own_referral_url(
             &origin,
             &proof,
-            ReferralLink::Alias { prefix: AliasPrefix::Promo, alias: "reader-12" },
+            ReferralLink::Alias {
+                prefix: AliasPrefix::Promo,
+                alias: "reader-12"
+            },
             NOW,
         ),
         Err(Denial::Invalid)
@@ -119,9 +124,18 @@ fn foreign_or_inactive_referral_and_hidden_book_denied() -> Result<(), Denial> {
         Err(Denial::Unavailable)
     );
     for proof in [
-        ReferralProof { actor_id: 99, ..referral() },
-        ReferralProof { session_authorized: false, ..referral() },
-        ReferralProof { active_default_reader_code: false, ..referral() },
+        ReferralProof {
+            actor_id: 99,
+            ..referral()
+        },
+        ReferralProof {
+            session_authorized: false,
+            ..referral()
+        },
+        ReferralProof {
+            active_default_reader_code: false,
+            ..referral()
+        },
     ] {
         assert_eq!(
             own_referral_url(&origin, &proof, ReferralLink::Registration, NOW),
@@ -138,7 +152,14 @@ fn foreign_or_inactive_referral_and_hidden_book_denied() -> Result<(), Denial> {
 #[test]
 fn invalid_code_alias_and_campaign_input_cannot_inject_url() -> Result<(), Denial> {
     let origin = origin()?;
-    for code in ["abc?ref=other", "abc/def", "abc%2Fdef", "abc def", "abc", "кириллица"] {
+    for code in [
+        "abc?ref=other",
+        "abc/def",
+        "abc%2Fdef",
+        "abc def",
+        "abc",
+        "кириллица",
+    ] {
         let proof = ReferralProof { code, ..referral() };
         assert_eq!(
             own_referral_url(&origin, &proof, ReferralLink::Registration, NOW),
@@ -152,12 +173,24 @@ fn invalid_code_alias_and_campaign_input_cannot_inject_url() -> Result<(), Denia
         };
         assert_eq!(
             own_referral_url(
-                &origin, &proof, ReferralLink::Alias { prefix: AliasPrefix::Go, alias }, NOW
+                &origin,
+                &proof,
+                ReferralLink::Alias {
+                    prefix: AliasPrefix::Go,
+                    alias
+                },
+                NOW
             ),
             Err(Denial::Invalid)
         );
     }
-    for raw in ["abCD_123", "pc_abc", "pc_ABCDEFGHIJKLMNOPQRSTUVWXYZ", "pc_abcdefghijklmnopqrstuvwxy/", "pc_abcdefghijklmnopqrstuvwxy1"] {
+    for raw in [
+        "abCD_123",
+        "pc_abc",
+        "pc_ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+        "pc_abcdefghijklmnopqrstuvwxy/",
+        "pc_abcdefghijklmnopqrstuvwxy1",
+    ] {
         assert!(CampaignId::parse(raw).is_none());
     }
     Ok(())
@@ -170,21 +203,43 @@ fn campaign_issuance_is_exact_and_does_not_replace_collision() -> Result<(), Den
     let proof = issue(campaign);
     let plan = plan_issue(&origin, campaign, proof, &target(campaign), None, NOW)?;
     assert_eq!(plan.destination_url, "https://books.example/books/8");
-    assert_eq!(plan.campaign.id.public_value(), "pc_abcdefghijklmnopqrstuvwxyz");
+    assert_eq!(
+        plan.campaign.id.public_value(),
+        "pc_abcdefghijklmnopqrstuvwxyz"
+    );
     assert_eq!(plan.expected_community_revision, 3);
     assert_eq!(
-        plan_issue(&origin, campaign, proof, &target(campaign), Some(campaign), NOW),
+        plan_issue(
+            &origin,
+            campaign,
+            proof,
+            &target(campaign),
+            Some(campaign),
+            NOW
+        ),
         Err(Denial::Duplicate)
     );
-    let changed = Campaign { placement_id: 9, ..campaign };
+    let changed = Campaign {
+        placement_id: 9,
+        ..campaign
+    };
     assert_eq!(
         plan_issue(&origin, changed, proof, &target(changed), None, NOW),
         Err(Denial::WrongScope)
     );
     for proof in [
-        IssueProof { actor_id: 99, ..proof },
-        IssueProof { can_issue: false, ..proof },
-        IssueProof { confirmed: false, ..proof },
+        IssueProof {
+            actor_id: 99,
+            ..proof
+        },
+        IssueProof {
+            can_issue: false,
+            ..proof
+        },
+        IssueProof {
+            confirmed: false,
+            ..proof
+        },
     ] {
         assert_eq!(
             plan_issue(&origin, campaign, proof, &target(campaign), None, NOW),
@@ -203,17 +258,26 @@ fn revoked_or_unavailable_campaign_never_resolves() -> Result<(), Denial> {
         resolve_campaign(&origin, campaign.id, proof, &target(campaign), NOW)?,
         "https://books.example/books/8"
     );
-    let revoked = ResolveProof { source_current: false, ..proof };
+    let revoked = ResolveProof {
+        source_current: false,
+        ..proof
+    };
     assert_eq!(
         resolve_campaign(&origin, campaign.id, revoked, &target(campaign), NOW),
         Err(Denial::Revoked)
     );
-    let hidden = TargetProof { public_verified: false, ..target(campaign) };
+    let hidden = TargetProof {
+        public_verified: false,
+        ..target(campaign)
+    };
     assert_eq!(
         resolve_campaign(&origin, campaign.id, proof, &hidden, NOW),
         Err(Denial::Unavailable)
     );
-    let foreign = TargetProof { target: Target::Book(9), ..target(campaign) };
+    let foreign = TargetProof {
+        target: Target::Book(9),
+        ..target(campaign)
+    };
     assert_eq!(
         resolve_campaign(&origin, campaign.id, proof, &foreign, NOW),
         Err(Denial::WrongScope)
@@ -229,22 +293,45 @@ fn revoked_or_unavailable_campaign_never_resolves() -> Result<(), Denial> {
 fn telegram_destination_is_canonical_and_not_a_private_invite() -> Result<(), Denial> {
     let origin = origin()?;
     let original = campaign()?;
-    let campaign = Campaign { target: Target::Telegram(original.source), ..original };
+    let campaign = Campaign {
+        target: Target::Telegram(original.source),
+        ..original
+    };
     let username = PublicUsername::parse("Book_Group").ok_or(Denial::Invalid)?;
-    let proof = TargetProof { username: Some(&username), ..target(campaign) };
+    let proof = TargetProof {
+        username: Some(&username),
+        ..target(campaign)
+    };
     assert_eq!(
         resolve_campaign(&origin, campaign.id, resolve(campaign), &proof, NOW)?,
         "https://t.me/book_group"
     );
     assert_eq!(
-        resolve_campaign(&origin, campaign.id, resolve(campaign), &target(campaign), NOW),
+        resolve_campaign(
+            &origin,
+            campaign.id,
+            resolve(campaign),
+            &target(campaign),
+            NOW
+        ),
         Err(Denial::Unavailable)
     );
-    for raw in ["https://t.me/book_group", "+InviteHash", "joinchat", "addstickers", "book_group/1", "@book_group", "book_group?start=x"] {
+    for raw in [
+        "https://t.me/book_group",
+        "+InviteHash",
+        "joinchat",
+        "addstickers",
+        "book_group/1",
+        "@book_group",
+        "book_group?start=x",
+    ] {
         assert!(PublicUsername::parse(raw).is_none());
     }
     let foreign = Campaign {
-        target: Target::Telegram(Scope { chat_id: -200, ..campaign.source }),
+        target: Target::Telegram(Scope {
+            chat_id: -200,
+            ..campaign.source
+        }),
         ..campaign
     };
     assert_eq!(

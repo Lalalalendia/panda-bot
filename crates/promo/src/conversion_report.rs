@@ -184,10 +184,7 @@ pub fn build_report(
     if key != access.key || key != batch.key || access.source != campaign.source {
         return Err(Denial::WrongScope);
     }
-    if access.owner_id != campaign.owner_id
-        || access.actor_id <= 0
-        || !access.authorized
-    {
+    if access.owner_id != campaign.owner_id || access.actor_id <= 0 || !access.authorized {
         return Err(Denial::Unauthorized);
     }
     if access.observed_at > now
@@ -236,8 +233,18 @@ pub fn build_report(
     }
     Ok(Report {
         landings: count(Metric::Landing, &evidence, &events, access.minimum_subjects)?,
-        registrations: count(Metric::Registration, &evidence, &events, access.minimum_subjects)?,
-        outbound: count(Metric::Outbound, &evidence, &events, access.minimum_subjects)?,
+        registrations: count(
+            Metric::Registration,
+            &evidence,
+            &events,
+            access.minimum_subjects,
+        )?,
+        outbound: count(
+            Metric::Outbound,
+            &evidence,
+            &events,
+            access.minimum_subjects,
+        )?,
         reading_starts: Count::Unavailable,
         reading_completions: Count::Unavailable,
         purchases: Count::Unavailable,

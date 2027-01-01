@@ -11,8 +11,15 @@ use panda_promo::{
 const NOW: u64 = 20;
 
 fn fixture(mode: Mode) -> (Relation, Proof) {
-    let group = Scope { environment: 1, bot_id: 7, chat_id: -100 };
-    let channel = Scope { chat_id: -200, ..group };
+    let group = Scope {
+        environment: 1,
+        bot_id: 7,
+        chat_id: -100,
+    };
+    let channel = Scope {
+        chat_id: -200,
+        ..group
+    };
     let relation = Relation {
         id: 8,
         revision: 1,
@@ -86,7 +93,11 @@ fn event(relation: Relation, source: SourcePost) -> ForwardEvent {
 fn crosspost(relation: Relation, source: SourcePost) -> CrosspostProof {
     CrosspostProof {
         relation,
-        key: PostKey { channel: source.scope, channel_message_id: source.message_id, group: relation.group },
+        key: PostKey {
+            channel: source.scope,
+            channel_message_id: source.message_id,
+            group: relation.group,
+        },
         content_revision: 2,
         exact_preview_approved: true,
         group_can_post: true,
@@ -102,16 +113,25 @@ fn native_pair_needs_both_verified_sides_and_exact_link() -> Result<(), Denial> 
     assert!(verify(relation, proof, NOW).is_ok());
     let channel = proof.channel.ok_or(Denial::Invalid)?;
     let relinked = Proof {
-        channel: Some(Side { native_link: NativeLink::Linked(-300), ..channel }),
+        channel: Some(Side {
+            native_link: NativeLink::Linked(-300),
+            ..channel
+        }),
         ..proof
     };
     assert_eq!(verify(relation, relinked, NOW), Err(Denial::NativeMismatch));
     let revoked = Proof {
-        group: Side { authorized: false, ..proof.group },
+        group: Side {
+            authorized: false,
+            ..proof.group
+        },
         ..proof
     };
     assert_eq!(verify(relation, revoked, NOW), Err(Denial::Unauthorized));
-    let hidden = Proof { subject_public: false, ..proof };
+    let hidden = Proof {
+        subject_public: false,
+        ..proof
+    };
     assert_eq!(verify(relation, hidden, NOW), Err(Denial::Unauthorized));
     assert_eq!(verify(relation, proof, 25), Err(Denial::Stale));
     Ok(())
@@ -122,9 +142,21 @@ fn native_or_unknown_pair_cannot_be_an_independent_crosspost() -> Result<(), Den
     let (relation, proof) = fixture(Mode::Independent);
     assert!(verify(relation, proof, NOW).is_ok());
     let channel = proof.channel.ok_or(Denial::Invalid)?;
-    for native_link in [NativeLink::Unknown, NativeLink::Linked(relation.group.chat_id)] {
-        let uncertain = Proof { channel: Some(Side { native_link, ..channel }), ..proof };
-        assert_eq!(verify(relation, uncertain, NOW), Err(Denial::NativeMismatch));
+    for native_link in [
+        NativeLink::Unknown,
+        NativeLink::Linked(relation.group.chat_id),
+    ] {
+        let uncertain = Proof {
+            channel: Some(Side {
+                native_link,
+                ..channel
+            }),
+            ..proof
+        };
+        assert_eq!(
+            verify(relation, uncertain, NOW),
+            Err(Denial::NativeMismatch)
+        );
     }
     Ok(())
 }
@@ -141,13 +173,25 @@ fn automatic_forward_is_only_correlated_and_replay_is_idempotent() -> Result<(),
         correlate_native(&verified, source, event, Some(receipt), NOW),
         Err(Denial::Duplicate)
     );
-    let changed = ForwardEvent { group_message_id: 12, ..event };
+    let changed = ForwardEvent {
+        group_message_id: 12,
+        ..event
+    };
     assert_eq!(
         correlate_native(&verified, source, changed, Some(receipt), NOW),
         Err(Denial::Conflict)
     );
     assert_eq!(
-        correlate_native(&verified, source, ForwardEvent { automatic: false, ..event }, None, NOW),
+        correlate_native(
+            &verified,
+            source,
+            ForwardEvent {
+                automatic: false,
+                ..event
+            },
+            None,
+            NOW
+        ),
         Err(Denial::Invalid)
     );
     assert_eq!(
@@ -165,13 +209,27 @@ fn foreign_or_unconfirmed_origin_is_not_a_forward_receipt() -> Result<(), Denial
     let event = event(relation, source);
     assert_eq!(
         correlate_native(
-            &verified, source, ForwardEvent { source_message_id: 99, ..event }, None, NOW
+            &verified,
+            source,
+            ForwardEvent {
+                source_message_id: 99,
+                ..event
+            },
+            None,
+            NOW
         ),
         Err(Denial::WrongScope)
     );
     assert_eq!(
         correlate_native(
-            &verified, SourcePost { confirmed_own_publication: false, ..source }, event, None, NOW
+            &verified,
+            SourcePost {
+                confirmed_own_publication: false,
+                ..source
+            },
+            event,
+            None,
+            NOW
         ),
         Err(Denial::Unauthorized)
     );
@@ -191,11 +249,23 @@ fn independent_crosspost_requires_explicit_approval_and_single_key() -> Result<(
         Err(Denial::Duplicate)
     );
     for auth in [
-        CrosspostProof { exact_preview_approved: false, ..auth },
-        CrosspostProof { group_can_post: false, ..auth },
-        CrosspostProof { source_current: false, ..auth },
+        CrosspostProof {
+            exact_preview_approved: false,
+            ..auth
+        },
+        CrosspostProof {
+            group_can_post: false,
+            ..auth
+        },
+        CrosspostProof {
+            source_current: false,
+            ..auth
+        },
     ] {
-        assert_eq!(plan_crosspost(&verified, source, auth, None, NOW), Err(Denial::Unauthorized));
+        assert_eq!(
+            plan_crosspost(&verified, source, auth, None, NOW),
+            Err(Denial::Unauthorized)
+        );
     }
     assert_eq!(
         plan_crosspost(&verified, source, auth, None, 25),
@@ -219,9 +289,19 @@ fn public_link_requires_exact_current_approved_username() -> Result<(), Denial> 
         valid_until: 25,
     };
     let verified = verify(relation, proof, NOW)?;
-    assert_eq!(public_link(&verified, &auth, NOW)?, "https://t.me/book_group");
     assert_eq!(
-        public_link(&verified, &UsernameProof { resolves_to_exact_chat: false, ..auth }, NOW),
+        public_link(&verified, &auth, NOW)?,
+        "https://t.me/book_group"
+    );
+    assert_eq!(
+        public_link(
+            &verified,
+            &UsernameProof {
+                resolves_to_exact_chat: false,
+                ..auth
+            },
+            NOW
+        ),
         Err(Denial::Private)
     );
     relation.public_link_opt_in = false;
@@ -270,7 +350,10 @@ fn unlink_only_changes_logical_relation_and_requires_authorized_side() -> Result
     assert_eq!(detached.mode, Mode::NativeLinked);
     assert_eq!(plan_unlink(detached, auth, NOW), Err(Denial::Stale));
     let foreign = UnlinkProof {
-        withdrawing_side: Scope { chat_id: -999, ..relation.group },
+        withdrawing_side: Scope {
+            chat_id: -999,
+            ..relation.group
+        },
         ..auth
     };
     assert_eq!(plan_unlink(relation, foreign, NOW), Err(Denial::WrongScope));
