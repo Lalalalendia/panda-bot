@@ -167,7 +167,9 @@ fn title_and_description_are_escaped_without_raw_html() -> Result<(), CardError>
         ..book()
     };
     let preview = render_card(&origin()?, &value, BOT, None, NOW)?;
-    assert!(preview.html().starts_with("<b>А &amp; &lt;b&gt;😀&lt;/b&gt;</b>"));
+    assert!(preview
+        .html()
+        .starts_with("<b>А &amp; &lt;b&gt;😀&lt;/b&gt;</b>"));
     assert!(preview.html().contains("&lt;a href=&quot;"));
     assert!(!preview.html().contains("<a "));
     assert_eq!(

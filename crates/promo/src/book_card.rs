@@ -275,7 +275,10 @@ pub fn render_card(
         CardMode::Text => TEXT_LIMIT,
         CardMode::Photo(_) => CAPTION_LIMIT,
     };
-    let title = truncate(&book.title.split_whitespace().collect::<Vec<_>>().join(" "), TITLE_LIMIT);
+    let title = truncate(
+        &book.title.split_whitespace().collect::<Vec<_>>().join(" "),
+        TITLE_LIMIT,
+    );
     let facts = facts(book);
     let base_units = units(&title) + units(&facts);
     let remaining = limit - base_units;
@@ -301,10 +304,7 @@ pub fn render_card(
 
 /// Re-render from freshly verified TOR facts, then compare the exact preview.
 /// This does not replace the durable queue, revision or authorization fence.
-pub fn revalidate_preview(
-    approved: &CardPreview,
-    fresh: &CardPreview,
-) -> Result<(), CardError> {
+pub fn revalidate_preview(approved: &CardPreview, fresh: &CardPreview) -> Result<(), CardError> {
     if approved == fresh {
         Ok(())
     } else {
