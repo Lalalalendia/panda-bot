@@ -176,7 +176,10 @@ impl ChatState {
         let times = self.streams.get(&(actor, category));
         let count = |seconds| {
             times.map_or(0, |times| match at.checked_sub(seconds) {
-                Some(start) => times.range((Excluded(start), Included(at))).map(|(_, n)| n).sum(),
+                Some(start) => times
+                    .range((Excluded(start), Included(at)))
+                    .map(|(_, n)| n)
+                    .sum(),
                 None => times.range(..=at).map(|(_, n)| n).sum(),
             })
         };

@@ -47,12 +47,7 @@ impl Categories {
     }
 
     pub(super) fn valid(self, capacity: usize) -> bool {
-        self.longest() > 0
-            && self
-                .all()
-                .into_iter()
-                .flatten()
-                .all(|w| w.valid(capacity))
+        self.longest() > 0 && self.all().into_iter().flatten().all(|w| w.valid(capacity))
     }
 
     pub(super) fn windows(self, category: Category) -> Option<Windows> {
