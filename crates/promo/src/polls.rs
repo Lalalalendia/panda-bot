@@ -206,6 +206,10 @@ impl Round {
         })
     }
 
+    pub(crate) fn definition(&self) -> &Draft {
+        &self.draft
+    }
+
     pub fn key(&self) -> RoundKey {
         self.draft.key
     }

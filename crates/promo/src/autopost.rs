@@ -17,6 +17,7 @@ pub enum Source {
     },
     ManualDraft(u64),
     WeekSlot(u64),
+    Partnership { campaign_id: u64, placement_id: u64 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,6 +28,7 @@ pub enum Purpose {
     Collection,
     Ranking,
     WeekBook,
+    Partnership,
 }
 
 /// Stable logical identity. Neither trigger nor revisions belong in this key.
@@ -422,7 +424,7 @@ pub(crate) fn check_authority<R: PartialEq>(
         || !authority.public_content_in_scope
         || !authority.source_current
         || (authority.channel_kind != ChatKind::Channel
-            && (official || context.key.purpose != Purpose::WeekBook))
+            && (official || !matches!(context.key.purpose, Purpose::WeekBook | Purpose::Partnership)))
         || authority.official_destination != official
         || (official && !authority.official_admin)
         || (context.trigger == Trigger::Manual && !authority.manual_confirmed)
