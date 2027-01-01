@@ -193,7 +193,8 @@ fn rejects_untrusted_origin_and_invalid_key_before_io() {
 }
 
 #[tokio::test]
-async fn promo_receives_anonymous_poll_totals_without_changing_other_profiles() -> Result<(), PollError> {
+async fn promo_receives_anonymous_poll_totals_without_changing_other_profiles(
+) -> Result<(), PollError> {
     let server = MockServer::start().await;
     ready(&server, Profile::Promo, false).await;
     let update = json!({
@@ -219,13 +220,14 @@ async fn promo_receives_anonymous_poll_totals_without_changing_other_profiles() 
         .await;
     let origin = server.uri();
     tokio::task::spawn_blocking(move || -> Result<(), PollError> {
-        let mut worker = WorkerPoller::build(scope(Profile::Promo), &origin, &"a".repeat(32), true)?;
+        let mut worker =
+            WorkerPoller::build(scope(Profile::Promo), &origin, &"a".repeat(32), true)?;
         assert!(!worker.webhook_active()?);
         let updates = worker.updates(8, 50)?;
         assert_eq!(updates.len(), 1);
         assert_eq!(updates[0].id, 8);
-        let actual: Value = serde_json::from_slice(&updates[0].payload)
-            .map_err(|_| PollError::Protocol)?;
+        let actual: Value =
+            serde_json::from_slice(&updates[0].payload).map_err(|_| PollError::Protocol)?;
         assert_eq!(actual, update);
         Ok(())
     })
