@@ -263,8 +263,5 @@ fn capacity_exceeded_is_not_an_automatic_action() {
     let result = decide(o, p, a, &signals);
     assert_eq!(result.disposition, Disposition::Deferred);
     assert!(result.findings.is_empty());
-    assert_eq!(
-        decide(o, p, a, &signals[..MAX_SIGNALS]).findings.len(),
-        1
-    );
+    assert_eq!(decide(o, p, a, &signals[..MAX_SIGNALS]).findings.len(), 1);
 }
