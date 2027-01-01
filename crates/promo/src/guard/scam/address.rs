@@ -53,15 +53,7 @@ fn valid_suffix(value: &str) -> bool {
             {
                 return false;
             }
-        } else if !(b.is_ascii_alphanumeric() || b"-._~:/?#[]@!            {
-                return false;
-            }
-        } else if !(b.is_ascii_alphanumeric()
-            || b"-._~:/?#[]@!$&'()*+,;=".contains(&b))
-        {
-            return false;
-        }
-    }'()*+,;=".contains(&b)) {
+        } else if !(b.is_ascii_alphanumeric() || b"-._~:/?#[]@!$&'()*+,;=".contains(&b)) {
             return false;
         }
     }
