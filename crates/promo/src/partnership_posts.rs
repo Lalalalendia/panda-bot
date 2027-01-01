@@ -99,6 +99,7 @@ pub struct Preview {
     card: CardPreview,
     html: String,
     template: autopost::Template,
+    valid_until: u64,
 }
 
 impl Preview {
@@ -112,6 +113,11 @@ impl Preview {
 
     pub fn card(&self) -> &CardPreview {
         &self.card
+    }
+
+    fn same_payload(&self, other: &Self) -> bool {
+        self.placement == other.placement && self.card == other.card
+            && self.html == other.html && self.template == other.template
     }
 }
 
@@ -153,7 +159,7 @@ pub fn prepare(
     if heading.encode_utf16().count() + card.visible_units() > limit {
         return Err(Denial::OverLimit);
     }
-    Ok(Preview { placement, card: card.clone(), html: format!("{heading}{}", card.html()), template: policy.template })
+    Ok(Preview { placement, card: card.clone(), html: format!("{heading}{}", card.html()), template: policy.template, valid_until: proof.valid_until })
 }
 
 /// Both approvals are current, separately scoped grants to the exact
@@ -190,12 +196,16 @@ pub fn plan(
     let placement = fresh_preview.placement;
     check(placement, pair, now)?;
     autopost::check_common_policy(policy, placement.context, now)?;
-    if source.approved != fresh_preview || destination.approved != fresh_preview
+    if now >= fresh_preview.valid_until {
+        return Err(Denial::Stale);
+    }
+    if !source.approved.same_payload(fresh_preview) || !destination.approved.same_payload(fresh_preview)
         || fresh_preview.template != policy.template
     {
         return Err(Denial::Changed);
     }
-    if !source.not_withdrawn || !destination.not_withdrawn
+    if policy.community.controller_id != placement.destination.controller
+        || !source.not_withdrawn || !destination.not_withdrawn
         || !source.manager.permits(placement.source, now)
         || !destination.manager.permits(placement.destination, now)
         || (placement.thread_id.is_some() && grant.channel_kind != ChatKind::Supergroup)

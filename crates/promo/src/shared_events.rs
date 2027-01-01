@@ -2,7 +2,6 @@
 //! Native rounds remain local to each Telegram chat and use BOOK-003/005.
 
 use crate::{
-    audience::fresh,
     community::Scope,
     partnerships::{authorize_pair, Current, Manager, Offer, PairProof, Party, Purpose},
     polls::{self, Draft, Phase as RoundPhase, Round},
@@ -149,7 +148,7 @@ pub fn advance(event: Event, expected: Event, next: Phase, organizer: Manager, p
 
 /// Every local launch rechecks the participant's current exact approval.
 /// No cross-chat atomicity and no launch after revocation or event expiry.
-pub fn local_round(event: Event, participant: &Participant, draft: Draft, now: u64) -> Result<Round, Denial> {
+pub fn local_round(event: Event, participant: &Participant, draft: Draft, approved_draft: &Draft, now: u64) -> Result<Round, Denial> {
     let definition = event.definition;
     if !definition.valid() || event.state_revision == 0 {
         return Err(Denial::Invalid);
@@ -164,6 +163,9 @@ pub fn local_round(event: Event, participant: &Participant, draft: Draft, now: u
     }
     if !permits(definition, participant, now) {
         return Err(Denial::Unauthorized);
+    }
+    if &draft != approved_draft {
+        return Err(Denial::Stale);
     }
     if draft.key.scope != participant.party.scope || draft.key.thread_id != participant.thread_id
         || draft.key.session_id != definition.id || draft.definition_revision != definition.rules_revision
@@ -187,8 +189,8 @@ pub struct RoundPlacement {
 pub struct Totals {
     pub completed_placements: usize,
     pub unavailable_placements: usize,
-    pub votes: u64,
-    pub options: Vec<u64>,
+    pub votes: Option<u64>,
+    pub options: Option<Vec<u64>>,
 }
 
 /// Only closed, canonical local rounds of the exact approved definition.
@@ -200,7 +202,10 @@ pub fn aggregate(event: Event, approved_draft: &Draft, expected: &[RoundPlacemen
         return Err(Denial::Unauthorized);
     }
     let definition = event.definition;
-    if !definition.valid() || approved_draft.validate().is_err()
+    if !matches!(event.phase, Phase::Running | Phase::Completed | Phase::Cancelled) {
+        return Err(Denial::WrongPhase);
+    }
+    if !definition.valid() || event.state_revision == 0 || approved_draft.validate().is_err()
         || approved_draft.key.session_id != definition.id
         || approved_draft.definition_revision != definition.rules_revision
         || expected.len() < 2 || expected.len() > MAX_COMMUNITIES || rounds.len() > expected.len()
@@ -220,7 +225,10 @@ pub fn aggregate(event: Event, approved_draft: &Draft, expected: &[RoundPlacemen
         }
     }
     let mut seen = BTreeSet::new();
-    let mut result = Totals { completed_placements: 0, unavailable_placements: expected.len(), votes: 0, options: vec![0; approved_draft.options.len()] };
+    let mut receipts = BTreeSet::new();
+    let mut result = Totals { completed_placements: 0, unavailable_placements: expected.len(), votes: None, options: None };
+    let mut votes = 0_u64;
+    let mut options = vec![0_u64; approved_draft.options.len()];
     for &round in rounds {
         let key = round.key();
         let draft = round.definition();
@@ -235,19 +243,28 @@ pub fn aggregate(event: Event, approved_draft: &Draft, expected: &[RoundPlacemen
         if draft.definition_revision != approved_draft.definition_revision
             || draft.kind != approved_draft.kind || draft.question != approved_draft.question
             || draft.options != approved_draft.options || draft.explanation != approved_draft.explanation
+            || draft.duration_seconds != approved_draft.duration_seconds
         {
             return Err(Denial::Incompatible);
         }
         if round.phase() != RoundPhase::Closed {
             continue;
         }
+        let receipt = round.receipt().ok_or(Denial::Incompatible)?;
+        if !receipts.insert(receipt.poll_id.as_str()) {
+            return Err(Denial::Duplicate);
+        }
         let totals = round.totals().ok_or(Denial::Incompatible)?;
-        result.votes = result.votes.checked_add(totals.voters).ok_or(Denial::OverLimit)?;
-        for (sum, count) in result.options.iter_mut().zip(&totals.options) {
+        votes = votes.checked_add(totals.voters).ok_or(Denial::OverLimit)?;
+        for (sum, count) in options.iter_mut().zip(&totals.options) {
             *sum = sum.checked_add(*count).ok_or(Denial::OverLimit)?;
         }
         result.completed_placements += 1;
         result.unavailable_placements -= 1;
+    }
+    if result.completed_placements > 0 {
+        result.votes = Some(votes);
+        result.options = Some(options);
     }
     Ok(result)
 }
@@ -261,6 +278,9 @@ pub struct ContestResult {
 }
 
 pub fn contest_result(event: Event, organizer: Manager, result: ContestResult, now: u64) -> Result<ContestResult, Denial> {
+    if !event.definition.valid() || event.state_revision == 0 {
+        return Err(Denial::Invalid);
+    }
     if event.definition.kind != Kind::Contest || event.phase != Phase::Completed || now < event.definition.ends_at {
         return Err(Denial::WrongPhase);
     }
