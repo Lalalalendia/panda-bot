@@ -17,7 +17,10 @@ pub enum Source {
     },
     ManualDraft(u64),
     WeekSlot(u64),
-    Partnership { campaign_id: u64, placement_id: u64 },
+    Partnership {
+        campaign_id: u64,
+        placement_id: u64,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -424,7 +427,11 @@ pub(crate) fn check_authority<R: PartialEq>(
         || !authority.public_content_in_scope
         || !authority.source_current
         || (authority.channel_kind != ChatKind::Channel
-            && (official || !matches!(context.key.purpose, Purpose::WeekBook | Purpose::Partnership)))
+            && (official
+                || !matches!(
+                    context.key.purpose,
+                    Purpose::WeekBook | Purpose::Partnership
+                )))
         || authority.official_destination != official
         || (official && !authority.official_admin)
         || (context.trigger == Trigger::Manual && !authority.manual_confirmed)

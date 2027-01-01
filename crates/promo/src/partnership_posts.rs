@@ -4,10 +4,15 @@
 use crate::{
     attribution::CampaignId,
     audience::fresh,
-    autopost::{self, Authority, ExistingIntent, PostContext, PostKey, Purpose, Source, Trigger, Window},
+    autopost::{
+        self, Authority, ExistingIntent, PostContext, PostKey, Purpose, Source, Trigger, Window,
+    },
     book_card::{CardMode, CardPreview, CAPTION_LIMIT, TEXT_LIMIT},
     community::{ChatKind, Scope},
-    partnerships::{authorize_pair, Denial as PairDenial, Manager, Offer, PairProof, Party, Purpose as PairPurpose},
+    partnerships::{
+        authorize_pair, Denial as PairDenial, Manager, Offer, PairProof, Party,
+        Purpose as PairPurpose,
+    },
 };
 use std::collections::BTreeSet;
 
@@ -56,21 +61,31 @@ impl From<autopost::Denial> for Denial {
 
 fn check(placement: Placement, pair: PairProof, now: u64) -> Result<(), Denial> {
     authorize_pair(placement.offer, pair, now)?;
-    if !matches!(placement.offer.purpose, PairPurpose::Recommendations | PairPurpose::Announcements)
-        || placement.campaign_id == 0 || placement.campaign_revision == 0 || placement.id == 0
-        || placement.book_id == 0 || placement.book_revision == 0
+    if !matches!(
+        placement.offer.purpose,
+        PairPurpose::Recommendations | PairPurpose::Announcements
+    ) || placement.campaign_id == 0
+        || placement.campaign_revision == 0
+        || placement.id == 0
+        || placement.book_id == 0
+        || placement.book_revision == 0
         || placement.thread_id == Some(0)
     {
         return Err(Denial::Invalid);
     }
-    let forward = placement.source == placement.offer.from && placement.destination == placement.offer.to;
-    let reverse = placement.source == placement.offer.to && placement.destination == placement.offer.from;
+    let forward =
+        placement.source == placement.offer.from && placement.destination == placement.offer.to;
+    let reverse =
+        placement.source == placement.offer.to && placement.destination == placement.offer.from;
     if !(forward || reverse) {
         return Err(Denial::WrongScope);
     }
     let expected_key = PostKey {
         scope: placement.destination.scope,
-        source: Source::Partnership { campaign_id: placement.campaign_id, placement_id: placement.id },
+        source: Source::Partnership {
+            campaign_id: placement.campaign_id,
+            placement_id: placement.id,
+        },
         purpose: Purpose::Partnership,
         repost_id: None,
     };
@@ -116,8 +131,10 @@ impl Preview {
     }
 
     fn same_payload(&self, other: &Self) -> bool {
-        self.placement == other.placement && self.card == other.card
-            && self.html == other.html && self.template == other.template
+        self.placement == other.placement
+            && self.card == other.card
+            && self.html == other.html
+            && self.template == other.template
     }
 }
 
@@ -133,16 +150,20 @@ pub fn prepare(
 ) -> Result<Preview, Denial> {
     check(placement, pair, now)?;
     autopost::check_common_policy(policy, placement.context, now)?;
-    if proof.placement != placement || policy.community.controller_id != placement.destination.controller
+    if proof.placement != placement
+        || policy.community.controller_id != placement.destination.controller
         || card.bot_id() != placement.destination.scope.bot_id
-        || card.book_id() != placement.book_id || card.revision() != placement.book_revision
+        || card.book_id() != placement.book_id
+        || card.revision() != placement.book_revision
     {
         return Err(Denial::WrongScope);
     }
     if !fresh(proof.observed_at, proof.valid_until, now) {
         return Err(Denial::Stale);
     }
-    if !proof.in_approved_source_selection || !proof.public_current || !proof.exact_card_current
+    if !proof.in_approved_source_selection
+        || !proof.public_current
+        || !proof.exact_card_current
         || (placement.tracking.is_some() && !proof.tracking_current)
     {
         return Err(Denial::Unauthorized);
@@ -159,7 +180,13 @@ pub fn prepare(
     if heading.encode_utf16().count() + card.visible_units() > limit {
         return Err(Denial::OverLimit);
     }
-    Ok(Preview { placement, card: card.clone(), html: format!("{heading}{}", card.html()), template: policy.template, valid_until: proof.valid_until })
+    Ok(Preview {
+        placement,
+        card: card.clone(),
+        html: format!("{heading}{}", card.html()),
+        template: policy.template,
+        valid_until: proof.valid_until,
+    })
 }
 
 /// Both approvals are current, separately scoped grants to the exact
@@ -197,20 +224,25 @@ pub fn plan(
     existing: Option<ExistingIntent>,
     now: u64,
 ) -> Result<Intent, Denial> {
-    let Approvals { source, destination } = approvals;
+    let Approvals {
+        source,
+        destination,
+    } = approvals;
     let placement = fresh_preview.placement;
     check(placement, pair, now)?;
     autopost::check_common_policy(policy, placement.context, now)?;
     if now >= fresh_preview.valid_until {
         return Err(Denial::Stale);
     }
-    if !source.approved.same_payload(fresh_preview) || !destination.approved.same_payload(fresh_preview)
+    if !source.approved.same_payload(fresh_preview)
+        || !destination.approved.same_payload(fresh_preview)
         || fresh_preview.template != policy.template
     {
         return Err(Denial::Changed);
     }
     if policy.community.controller_id != placement.destination.controller
-        || !source.not_withdrawn || !destination.not_withdrawn
+        || !source.not_withdrawn
+        || !destination.not_withdrawn
         || !source.manager.permits(placement.source, now)
         || !destination.manager.permits(placement.destination, now)
         || (placement.thread_id.is_some() && grant.channel_kind != ChatKind::Supergroup)
@@ -223,7 +255,10 @@ pub fn plan(
         return Err(Denial::Posting(autopost::Denial::NotDue));
     }
     autopost::check_enqueue_fence(placement.context, existing, now)?;
-    Ok(Intent { request, destination_controller: placement.destination.controller })
+    Ok(Intent {
+        request,
+        destination_controller: placement.destination.controller,
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -257,23 +292,45 @@ pub struct Summary {
 
 /// Trusted current campaign ledger projection, never a global atomic result.
 /// Missing rows are unknown, not cancellations or successes.
-pub fn summarize(campaign_id: u64, expected: &[PostKey], rows: &[PlacementOutcome]) -> Result<Summary, Denial> {
-    if campaign_id == 0 || expected.is_empty() || expected.len() > MAX_PLACEMENTS || rows.len() > expected.len() {
+pub fn summarize(
+    campaign_id: u64,
+    expected: &[PostKey],
+    rows: &[PlacementOutcome],
+) -> Result<Summary, Denial> {
+    if campaign_id == 0
+        || expected.is_empty()
+        || expected.len() > MAX_PLACEMENTS
+        || rows.len() > expected.len()
+    {
         return Err(Denial::Invalid);
     }
     let mut ids = BTreeSet::new();
     for key in expected {
         match key.source {
-            Source::Partnership { campaign_id: id, placement_id } if id == campaign_id
-                && placement_id > 0 && key.purpose == Purpose::Partnership
-                && key.repost_id.is_none() && ids.insert(placement_id) => {}
+            Source::Partnership {
+                campaign_id: id,
+                placement_id,
+            } if id == campaign_id
+                && placement_id > 0
+                && key.purpose == Purpose::Partnership
+                && key.repost_id.is_none()
+                && ids.insert(placement_id) => {}
             _ => return Err(Denial::Invalid),
         }
     }
     let mut seen = BTreeSet::new();
-    let mut result = Summary { unknown: expected.len() - rows.len(), ..Summary::default() };
+    let mut result = Summary {
+        unknown: expected.len() - rows.len(),
+        ..Summary::default()
+    };
     for row in rows {
-        if row.key.source != (Source::Partnership { campaign_id, placement_id: row.id }) || !expected.contains(&row.key) {
+        if row.key.source
+            != (Source::Partnership {
+                campaign_id,
+                placement_id: row.id,
+            })
+            || !expected.contains(&row.key)
+        {
             return Err(Denial::WrongScope);
         }
         if !seen.insert(row.id) {
@@ -291,9 +348,28 @@ pub fn summarize(campaign_id: u64, expected: &[PostKey], rows: &[PlacementOutcom
 }
 
 /// Stable F52 context builder; TOR assigns IDs and resolves timezone.
-pub fn context(destination: Scope, campaign_id: u64, placement_id: u64, trigger: Trigger, window: Window, revisions: [u64; 3]) -> PostContext {
+pub fn context(
+    destination: Scope,
+    campaign_id: u64,
+    placement_id: u64,
+    trigger: Trigger,
+    window: Window,
+    revisions: [u64; 3],
+) -> PostContext {
     PostContext {
-        key: PostKey { scope: destination, source: Source::Partnership { campaign_id, placement_id }, purpose: Purpose::Partnership, repost_id: None },
-        trigger, window, community_revision: revisions[0], template_revision: revisions[1], schedule_revision: revisions[2],
+        key: PostKey {
+            scope: destination,
+            source: Source::Partnership {
+                campaign_id,
+                placement_id,
+            },
+            purpose: Purpose::Partnership,
+            repost_id: None,
+        },
+        trigger,
+        window,
+        community_revision: revisions[0],
+        template_revision: revisions[1],
+        schedule_revision: revisions[2],
     }
 }

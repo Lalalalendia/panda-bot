@@ -41,7 +41,9 @@ pub struct Current {
 
 impl Current {
     pub(crate) fn valid(self, now: u64) -> bool {
-        self.party.valid() && self.current_registry && self.partnerships_enabled
+        self.party.valid()
+            && self.current_registry
+            && self.partnerships_enabled
             && fresh(self.observed_at, self.valid_until, now)
     }
 }
@@ -58,7 +60,10 @@ pub struct Manager {
 
 impl Manager {
     pub(crate) fn permits(self, party: Party, now: u64) -> bool {
-        self.party == party && self.actor_id > 0 && self.authorized && self.confirmed
+        self.party == party
+            && self.actor_id > 0
+            && self.authorized
+            && self.confirmed
             && fresh(self.observed_at, self.valid_until, now)
     }
 }
@@ -136,7 +141,11 @@ fn similarity(a: &Card, b: &Card) -> Matches {
         genres: common(&a.genres, &b.genres),
         fandoms: common(&a.fandoms, &b.fandoms),
         themes: common(&a.themes, &b.themes),
-        books: a.books.iter().filter(|book| b.books.iter().any(|other| other.id == book.id)).count(),
+        books: a
+            .books
+            .iter()
+            .filter(|book| b.books.iter().any(|other| other.id == book.id))
+            .count(),
     }
 }
 
@@ -157,22 +166,33 @@ pub struct DiscoveryResult {
 }
 
 fn card_for(row: &Row<'_>, party: Party, now: u64) -> Result<Option<Card>, Denial> {
-    if row.entry.id != party.id || row.entry.snapshot.scope != party.scope
+    if row.entry.id != party.id
+        || row.entry.snapshot.scope != party.scope
         || row.entry.snapshot.controller_id != party.controller
         || row.entry.snapshot.revision != party.revision
     {
         return Err(Denial::WrongScope);
     }
-    eligible(row, now).map(|value| value.map(|item| item.card)).map_err(Denial::Directory)
+    eligible(row, now)
+        .map(|value| value.map(|item| item.card))
+        .map_err(Denial::Directory)
 }
 
-fn comparison(key: DiscoveryKey, target: Party, actor: i64, data: &Comparison<'_>, now: u64) -> ResultView {
+fn comparison(
+    key: DiscoveryKey,
+    target: Party,
+    actor: i64,
+    data: &Comparison<'_>,
+    now: u64,
+) -> ResultView {
     let c = data.key;
     if c.environment != key.source.scope.environment
         || c.left != overlap::Entity::Community(key.source.scope)
         || c.right != overlap::Entity::Community(target.scope)
-        || c.period != key.period || c.definition_revision != key.definition_revision
-        || c.policy_revision != key.policy_revision || data.access.actor_id != actor
+        || c.period != key.period
+        || c.definition_revision != key.definition_revision
+        || c.policy_revision != key.policy_revision
+        || data.access.actor_id != actor
     {
         return ResultView::Unavailable;
     }
@@ -183,15 +203,19 @@ fn comparison(key: DiscoveryKey, target: Party, actor: i64, data: &Comparison<'_
 /// require a separate opt-in; enabling directory or analytics never enables them.
 pub fn discover(input: &Discovery<'_>, limit: usize, now: u64) -> Result<DiscoveryResult, Denial> {
     let key = input.key;
-    if !key.period.valid(now) || key.definition_revision == 0 || key.policy_revision == 0
-        || key.query_id == 0 || !(1..=MAX_PAGE).contains(&limit)
+    if !key.period.valid(now)
+        || key.definition_revision == 0
+        || key.policy_revision == 0
+        || key.query_id == 0
+        || !(1..=MAX_PAGE).contains(&limit)
     {
         return Err(Denial::Invalid);
     }
     if !input.complete || input.candidates.len() > MAX_ROWS {
         return Err(Denial::OverBudget);
     }
-    if input.current.party != key.source || !input.current.valid(now)
+    if input.current.party != key.source
+        || !input.current.valid(now)
         || !input.manager.permits(key.source, now)
     {
         return Err(Denial::Unauthorized);
@@ -207,12 +231,16 @@ pub fn discover(input: &Discovery<'_>, limit: usize, now: u64) -> Result<Discove
         if !ids.insert(target.id) || !chats.insert(target.scope.chat_id) {
             return Err(Denial::Duplicate);
         }
-        if !key.source.distinct(target) || !candidate.current.valid(now)
-            || !candidate.current.receive_offers || candidate.blocked_either_way
+        if !key.source.distinct(target)
+            || !candidate.current.valid(now)
+            || !candidate.current.receive_offers
+            || candidate.blocked_either_way
         {
             continue;
         }
-        let Some(card) = card_for(candidate.row, target, now)? else { continue; };
+        let Some(card) = card_for(candidate.row, target, now)? else {
+            continue;
+        };
         if source.username == card.username || !names.insert(card.username.clone()) {
             return Err(Denial::Duplicate);
         }
@@ -221,10 +249,17 @@ pub fn discover(input: &Discovery<'_>, limit: usize, now: u64) -> Result<Discove
         if matches.genres + matches.fandoms + matches.themes + matches.books == 0 {
             continue;
         }
-        let observed = candidate.overlap.as_ref().map_or(ResultView::Unavailable, |data| {
-            comparison(key, target, input.manager.actor_id, data, now)
-        });
-        let value = Match { card, matches, overlap: observed };
+        let observed = candidate
+            .overlap
+            .as_ref()
+            .map_or(ResultView::Unavailable, |data| {
+                comparison(key, target, input.manager.actor_id, data, now)
+            });
+        let value = Match {
+            card,
+            matches,
+            overlap: observed,
+        };
         if matches!(observed, ResultView::Observed(_)) {
             measured.push(value);
         } else {
@@ -286,8 +321,12 @@ impl Offer {
     }
 
     fn valid(self) -> bool {
-        self.id > 0 && self.revision > 0 && self.from.valid() && self.to.valid()
-            && self.from.distinct(self.to) && self.created_at < self.expires_at
+        self.id > 0
+            && self.revision > 0
+            && self.from.valid()
+            && self.to.valid()
+            && self.from.distinct(self.to)
+            && self.created_at < self.expires_at
     }
 }
 
@@ -374,10 +413,14 @@ pub fn decide(
     if !offer.valid() || offer.created_at > now {
         return Err(Denial::Invalid);
     }
-    let from = manager.permits(offer.from, now) && proof.from.party == offer.from
-        && proof.from.current_registry && fresh(proof.from.observed_at, proof.from.valid_until, now);
-    let to = manager.permits(offer.to, now) && proof.to.party == offer.to
-        && proof.to.current_registry && fresh(proof.to.observed_at, proof.to.valid_until, now);
+    let from = manager.permits(offer.from, now)
+        && proof.from.party == offer.from
+        && proof.from.current_registry
+        && fresh(proof.from.observed_at, proof.from.valid_until, now);
+    let to = manager.permits(offer.to, now)
+        && proof.to.party == offer.to
+        && proof.to.current_registry
+        && fresh(proof.to.observed_at, proof.to.valid_until, now);
     if !from && !to {
         return Err(Denial::Unauthorized);
     }
@@ -385,14 +428,24 @@ pub fn decide(
     let next = match decision {
         Decision::Accept if to && status == Status::Proposed => {
             proof.check(offer, now)?;
-            if !proof.to.receive_offers { return Err(Denial::Unauthorized); }
+            if !proof.to.receive_offers {
+                return Err(Denial::Unauthorized);
+            }
             Status::Accepted
         }
         Decision::Decline if to && status == Status::Proposed => Status::Declined,
-        Decision::Withdraw if (from && status == Status::Proposed) || status == Status::Accepted => Status::Withdrawn,
+        Decision::Withdraw
+            if (from && status == Status::Proposed) || status == Status::Accepted =>
+        {
+            Status::Withdrawn
+        }
         Decision::Block if status != Status::Blocked => Status::Blocked,
         _ if status == Status::Expired => return Err(Denial::Expired),
         _ => return Err(Denial::WrongPhase),
     };
-    Ok(Offer { revision: offer.revision.checked_add(1).ok_or(Denial::Invalid)?, status: next, ..offer })
+    Ok(Offer {
+        revision: offer.revision.checked_add(1).ok_or(Denial::Invalid)?,
+        status: next,
+        ..offer
+    })
 }
