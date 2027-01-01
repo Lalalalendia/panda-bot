@@ -142,6 +142,18 @@ pub struct CardPreview {
 }
 
 impl CardPreview {
+    pub fn book_id(&self) -> u64 {
+        self.book_id
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    pub fn bot_id(&self) -> i64 {
+        self.bot_id
+    }
+
     pub fn html(&self) -> &str {
         &self.html
     }
