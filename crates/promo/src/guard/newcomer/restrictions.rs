@@ -219,7 +219,12 @@ fn eligible(live: Live, lease: Lease, cause: Release<'_>) -> bool {
 
 /// Compute a release proposal for one owned CAPTCHA/newcomer lease only.
 /// No direct Telegram call, no automatic release of a moderation sanction.
-pub fn release(live: Live, ledger: Ledger<'_>, id: u64, cause: Release<'_>) -> Result<Plan, Problem> {
+pub fn release(
+    live: Live,
+    ledger: Ledger<'_>,
+    id: u64,
+    cause: Release<'_>,
+) -> Result<Plan, Problem> {
     validate_ledger(live, ledger)?;
     let lease = ledger
         .leases
