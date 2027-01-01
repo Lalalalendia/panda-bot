@@ -692,7 +692,7 @@ fn captcha_release_requires_exact_verified_episode_and_owned_lease() -> Result<(
         .map_err(|_| Problem::Authority)?;
     let now = owned(l, applied, 1);
     assert_eq!(
-        release(now, ledger, 1, Release::PassedCaptcha(s)),
+        release(now, ledger, 1, Release::PassedCaptcha(&s)),
         Err(Problem::Authority)
     );
     let passed = s
@@ -711,7 +711,7 @@ fn captcha_release_requires_exact_verified_episode_and_owned_lease() -> Result<(
         )
         .map_err(|_| Problem::Authority)?;
     assert_eq!(
-        release(now, ledger, 1, Release::PassedCaptcha(passed))?.mutation,
+        release(now, ledger, 1, Release::PassedCaptcha(&passed))?.mutation,
         Mutation::ReleaseToBaseline
     );
     assert_eq!(
@@ -719,7 +719,7 @@ fn captcha_release_requires_exact_verified_episode_and_owned_lease() -> Result<(
             Live { now: 131, ..now },
             ledger,
             1,
-            Release::PassedCaptcha(passed)
+            Release::PassedCaptcha(&passed)
         ),
         Err(Problem::Authority)
     );

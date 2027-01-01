@@ -38,9 +38,9 @@ pub struct Ledger<'a> {
 }
 
 #[derive(Clone, Copy)]
-pub enum Release {
+pub enum Release<'a> {
     Expired,
-    PassedCaptcha(captcha::Session),
+    PassedCaptcha(&'a captcha::Session),
     Disabled,
 }
 
@@ -192,7 +192,7 @@ fn validate_ledger(live: Live, ledger: Ledger<'_>) -> Result<(), Problem> {
     Ok(())
 }
 
-fn eligible(live: Live, lease: Lease, cause: Release) -> bool {
+fn eligible(live: Live, lease: Lease, cause: Release<'_>) -> bool {
     if lease.purpose == Purpose::Moderation {
         return false;
     }
@@ -219,7 +219,7 @@ fn eligible(live: Live, lease: Lease, cause: Release) -> bool {
 
 /// Compute a release proposal for one owned CAPTCHA/newcomer lease only.
 /// No direct Telegram call, no automatic release of a moderation sanction.
-pub fn release(live: Live, ledger: Ledger<'_>, id: u64, cause: Release) -> Result<Plan, Problem> {
+pub fn release(live: Live, ledger: Ledger<'_>, id: u64, cause: Release<'_>) -> Result<Plan, Problem> {
     validate_ledger(live, ledger)?;
     let lease = ledger
         .leases
