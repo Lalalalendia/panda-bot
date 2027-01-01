@@ -207,6 +207,7 @@ pub enum ReporterStatus {
 pub enum Violation {
     Spam,
     Scam,
+    Raid,
     Harassment,
     Other,
 }

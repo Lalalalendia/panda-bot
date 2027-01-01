@@ -392,6 +392,49 @@ impl Case {
         Ok(next)
     }
 
+    /// Internal evidence projection for independent central review. No reporter
+    /// identities leave the case. The committed case and evidence are loaded by TOR.
+    pub(in crate::guard) fn memory_proof(
+        &self,
+        current: Current,
+        central_reviewer: Subject,
+        evidence: ReviewEvidence,
+    ) -> Option<crate::guard::memory::Proof> {
+        use crate::guard::memory::{Kind, Proof};
+        let proof = self.confirmed?;
+        if self.check(current).is_err()
+            || self.status != Status::Resolved
+            || !current.enabled
+            || !evidence.verified(self.object, current)
+            || evidence.source != self.source
+            || !matches!(proof.subject, Subject::User(id) if id > 0)
+            || central_reviewer == proof.subject
+            || central_reviewer == proof.decision.reviewer
+            || self.source_change.is_some_and(|change| change.reviewer == central_reviewer)
+            || self.reports.iter().any(|r| Subject::User(r.reporter) == central_reviewer)
+        {
+            return None;
+        }
+        let kind = match proof.kind {
+            Violation::Spam => Kind::Spam,
+            Violation::Scam => Kind::Scam,
+            Violation::Raid => Kind::Raid,
+            Violation::Harassment | Violation::Other => return None,
+        };
+        Some(Proof {
+            community: self.object.community,
+            case_id: proof.case_id,
+            message_id: self.object.message_id,
+            object_revision: proof.revision,
+            decision_id: proof.decision.id,
+            subject: proof.subject,
+            reviewer: proof.decision.reviewer,
+            confirmed_at: proof.decision.at,
+            policy_revision: proof.decision.policy_revision,
+            kind,
+        })
+    }
+
     /// Only a current authorized reviewer may obtain the local confirmation.
     /// It is not a sanction, and must be fetched from the committed case.
     pub fn confirmation(

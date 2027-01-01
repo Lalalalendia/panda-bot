@@ -6,6 +6,7 @@ pub mod captcha;
 pub mod complaints;
 pub mod filters;
 pub mod flood;
+pub mod memory;
 pub mod newcomer;
 pub mod policy;
 pub mod raid;

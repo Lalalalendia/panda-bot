@@ -33,7 +33,7 @@ impl WarningPolicy<'_> {
         self.community == current.community
             && self.revision == current.policy_revision
             && !self.allowed.is_empty()
-            && self.allowed.len() <= 4
+            && self.allowed.len() <= 5
             && (1..=MAX_LIFETIME).contains(&self.lifetime)
             && self
                 .threshold
