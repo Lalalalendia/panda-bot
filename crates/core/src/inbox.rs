@@ -13,6 +13,7 @@ pub enum PollError {
     WebhookActive,
     Unauthorized,
     Protocol,
+    RateLimited(NonZeroU64),
 }
 
 pub struct Update {

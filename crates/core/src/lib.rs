@@ -2,6 +2,7 @@
 pub mod delivery;
 pub mod inbox;
 pub mod tor_inbox;
+pub mod worker_gateway;
 
 pub use panda_contracts::{Environment, Profile, Scope};
 use std::ffi::OsString;

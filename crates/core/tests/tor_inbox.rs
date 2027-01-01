@@ -224,7 +224,10 @@ fn restart_recovers_server_cursor_on_both_sides_of_commit() -> Result<(), PollEr
         tor.0.borrow_mut().fault = Fault::None;
         let mut restarted = client(&tor)?;
         let committed = fault == Fault::AfterCommit;
-        assert_eq!(poll(&mut restarted, &mut tg)?, if committed { 0 } else { 2 });
+        assert_eq!(
+            poll(&mut restarted, &mut tg)?,
+            if committed { 0 } else { 2 }
+        );
         assert_eq!(tg.offsets, [0, if committed { 10 } else { 0 }]);
         assert_eq!(tor.0.borrow().persisted, [8, 9]);
         assert_eq!(tor.0.borrow().offset, 10);
@@ -244,10 +247,7 @@ fn malformed_commit_response_is_uncertain_not_replayed() -> Result<(), PollError
         let mut tg = Telegram::default();
         {
             let mut first_process = client(&tor)?;
-            assert_eq!(
-                poll(&mut first_process, &mut tg),
-                Err(PollError::Protocol)
-            );
+            assert_eq!(poll(&mut first_process, &mut tg), Err(PollError::Protocol));
         }
         assert_eq!(tor.0.borrow().commits, 1);
         tor.0.borrow_mut().fault = Fault::None;
@@ -275,7 +275,10 @@ fn direct_commit_cannot_bypass_batch_limits() -> Result<(), PollError> {
         vec![item(i64::MAX as u64, 1)],
         (0..51).map(|id| item(id, 1)).collect(),
     ] {
-        assert_eq!(inbox.commit(cursor, &batch, 99), Err(PollError::InvalidBatch));
+        assert_eq!(
+            inbox.commit(cursor, &batch, 99),
+            Err(PollError::InvalidBatch)
+        );
     }
     assert_eq!(
         inbox.commit(cursor, &[item(8, 1)], 10),
