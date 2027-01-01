@@ -336,7 +336,9 @@ impl Appeal {
     /// Internal correlation only. No central record identity is exposed to
     /// the appellant. TOR supplies the exact committed decision-use linkage.
     pub(in crate::guard) fn shared_case(self) -> Option<(u64, Original)> {
-        self.original.shared_derived.then_some((self.id, self.original))
+        self.original
+            .shared_derived
+            .then_some((self.id, self.original))
     }
 
     pub(super) fn revoked(self) -> Result<Decision, Problem> {

@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
 use super::{fresh, Consent, Governance, Kind, Mode, Origin, Problem, Record, Status, MAX_RECORDS};
-use crate::guard::policy::{authorize, AccessRequest, Capability, Current, Grant, ListResult, Subject, Community};
+use crate::guard::policy::{
+    authorize, AccessRequest, Capability, Community, Current, Grant, ListResult, Subject,
+};
 
 /// Exact event-bound query key, not a free-form Telegram user lookup.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -107,7 +109,9 @@ pub fn authorize_lookup(
     {
         return Err(Problem::Stale);
     }
-    if !visit.verified_current || !grant.verified || !visit.complete
+    if !visit.verified_current
+        || !grant.verified
+        || !visit.complete
         || !fresh(governance.now, visit.observed_at, visit.valid_until)
         || !fresh(governance.now, grant.observed_at, grant.valid_until)
     {
@@ -118,7 +122,8 @@ pub fn authorize_lookup(
         ListResult::Conflict | ListResult::Unavailable => return Err(Problem::Coverage),
         ListResult::NoMatch | ListResult::DenyRule => {}
     }
-    if !rate.complete || rate.at != governance.now
+    if !rate.complete
+        || rate.at != governance.now
         || !(1..=86400).contains(&rate.window)
         || !(1..=1024).contains(&rate.community_limit)
         || !(1..=16).contains(&rate.subject_limit)
@@ -128,7 +133,11 @@ pub fn authorize_lookup(
     if rate.community_count >= rate.community_limit || rate.subject_count >= rate.subject_limit {
         return Err(Problem::RateLimit);
     }
-    Ok(Permit { governance, consent, visit })
+    Ok(Permit {
+        governance,
+        consent,
+        visit,
+    })
 }
 
 /// Central-internal bounded, complete read for one authorized visit.
@@ -171,7 +180,9 @@ pub struct Decision {
 }
 
 impl Decision {
-    pub fn outcome(self) -> Outcome { self.outcome }
+    pub fn outcome(self) -> Outcome {
+        self.outcome
+    }
 }
 
 /// Deduplicate sources without constructing a reputation score. Any
@@ -179,8 +190,10 @@ impl Decision {
 pub fn evaluate(permit: Permit, snapshot: Snapshot<'_>) -> Result<Decision, Problem> {
     let g = permit.governance;
     let v = permit.visit;
-    if snapshot.key != v.key || snapshot.policy_revision != v.policy_revision
-        || snapshot.governance_revision != g.revision || snapshot.epoch != g.epoch
+    if snapshot.key != v.key
+        || snapshot.policy_revision != v.policy_revision
+        || snapshot.governance_revision != g.revision
+        || snapshot.epoch != g.epoch
         || snapshot.version == 0
     {
         return Err(Problem::Stale);
@@ -200,7 +213,9 @@ pub fn evaluate(permit: Permit, snapshot: Snapshot<'_>) -> Result<Decision, Prob
         }
         let record = origin.record;
         if let Some(previous) = records.insert(record.id, record) {
-            if previous != record { return Err(Problem::Conflict); }
+            if previous != record {
+                return Err(Problem::Conflict);
+            }
         }
         // Check every origin, including repeated rows: a current dispute
         // or source opt-out must not be hidden by a preceding usable row.
@@ -212,7 +227,9 @@ pub fn evaluate(permit: Permit, snapshot: Snapshot<'_>) -> Result<Decision, Prob
         }
         let kind = origin.kind();
         if let Some(previous) = incidents.insert(record.incident, kind) {
-            if previous != kind { return Err(Problem::Conflict); }
+            if previous != kind {
+                return Err(Problem::Conflict);
+            }
         }
         // Mixed categories require review rather than silently choosing a
         // more severe category. The projection still contains no counts.
@@ -226,14 +243,24 @@ pub fn evaluate(permit: Permit, snapshot: Snapshot<'_>) -> Result<Decision, Prob
         (Mode::Off, Some(_)) => return Err(Problem::Disabled),
         (Mode::Inform, Some(kind)) => Outcome::Inform(kind),
         (Mode::Enhanced, Some(kind)) => Outcome::AdditionalCheck(kind),
-        (Mode::Strict, Some(kind)) if v.kind == VisitKind::PendingRequest
-            && v.can_invite && v.private_appeal_available => Outcome::DeclineCandidate(kind),
+        (Mode::Strict, Some(kind))
+            if v.kind == VisitKind::PendingRequest
+                && v.can_invite
+                && v.private_appeal_available =>
+        {
+            Outcome::DeclineCandidate(kind)
+        }
         (Mode::Strict, Some(kind)) => Outcome::Review(kind),
     };
     Ok(Decision {
-        key: v.key, kind: v.kind, policy_revision: v.policy_revision,
-        governance_revision: g.revision, grant_revision: g.grant_revision,
-        epoch: g.epoch, snapshot_version: snapshot.version, outcome,
+        key: v.key,
+        kind: v.kind,
+        policy_revision: v.policy_revision,
+        governance_revision: g.revision,
+        grant_revision: g.grant_revision,
+        epoch: g.epoch,
+        snapshot_version: snapshot.version,
+        outcome,
     })
 }
 
@@ -242,22 +269,30 @@ pub fn evaluate(permit: Permit, snapshot: Snapshot<'_>) -> Result<Decision, Prob
 /// epoch, snapshot or result change invalidates the old proposal.
 /// This is still NOT execution authority; TOR fences the durable action.
 pub fn recheck_decline(
-    queued: Decision, permit: Permit, snapshot: Snapshot<'_>,
+    queued: Decision,
+    permit: Permit,
+    snapshot: Snapshot<'_>,
 ) -> Result<(), Problem> {
     if !matches!(queued.outcome, Outcome::DeclineCandidate(_)) {
         return Err(Problem::Authority);
     }
     let current = evaluate(permit, snapshot)?;
-    if current != queued { return Err(Problem::Stale); }
+    if current != queued {
+        return Err(Problem::Stale);
+    }
     Ok(())
 }
 
 /// Current authorized moderator receives only a minimal scoped outcome.
 pub fn moderator_notice(
-    permit: Permit, snapshot: Snapshot<'_>, request: AccessRequest, grant: Grant<'_>,
+    permit: Permit,
+    snapshot: Snapshot<'_>,
+    request: AccessRequest,
+    grant: Grant<'_>,
     current: Current,
 ) -> Result<Outcome, Problem> {
-    if current != permit.consent.current || request.capability != Capability::ReviewShared
+    if current != permit.consent.current
+        || request.capability != Capability::ReviewShared
         || request.actor == permit.visit.key.subject
     {
         return Err(Problem::Authority);

@@ -410,8 +410,13 @@ impl Case {
             || !matches!(proof.subject, Subject::User(id) if id > 0)
             || central_reviewer == proof.subject
             || central_reviewer == proof.decision.reviewer
-            || self.source_change.is_some_and(|change| change.reviewer == central_reviewer)
-            || self.reports.iter().any(|r| Subject::User(r.reporter) == central_reviewer)
+            || self
+                .source_change
+                .is_some_and(|change| change.reviewer == central_reviewer)
+            || self
+                .reports
+                .iter()
+                .any(|r| Subject::User(r.reporter) == central_reviewer)
         {
             return None;
         }
