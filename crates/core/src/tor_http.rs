@@ -42,7 +42,7 @@ impl TorHttp {
 
     /// The TCP constructor is only compiled into test binaries.
     #[cfg(test)]
-    fn mock(origin: &str) -> Result<Self, PollError> {
+    pub(crate) fn mock(origin: &str) -> Result<Self, PollError> {
         let address = reqwest::Url::parse(origin).map_err(|_| PollError::Protocol)?;
         if address.scheme() != "http"
             || address.host_str() != Some("127.0.0.1")
@@ -69,8 +69,21 @@ impl TorHttp {
         credential: &ServiceCredential,
         body: Value,
     ) -> Result<Cursor, PollError> {
+        let body = self.request(route, credential, body, MAX_REQUEST, MAX_RESPONSE)?;
+        decode_cursor(&body)
+    }
+
+    /// Internal transport shared by the two narrow TOR protocol clients.
+    pub(crate) fn request(
+        &self,
+        route: &'static str,
+        credential: &ServiceCredential,
+        body: Value,
+        max_request: usize,
+        max_response: usize,
+    ) -> Result<Value, PollError> {
         let body = serde_json::to_vec(&body).map_err(|_| PollError::Protocol)?;
-        if body.len() > MAX_REQUEST {
+        if body.len() > max_request {
             return Err(PollError::InvalidBatch);
         }
         let response = self
@@ -88,15 +101,14 @@ impl TorHttp {
             400 | 413 | 422 => return Err(PollError::InvalidBatch),
             _ => return Err(PollError::Unavailable),
         }
-        let data = bounded_body(response, MAX_RESPONSE).map_err(|error| {
+        let data = bounded_body(response, max_response).map_err(|error| {
             if error == PollError::InvalidBatch {
                 PollError::Protocol
             } else {
                 error
             }
         })?;
-        let body: Value = serde_json::from_slice(&data).map_err(|_| PollError::Protocol)?;
-        decode_cursor(&body)
+        serde_json::from_slice(&data).map_err(|_| PollError::Protocol)
     }
 }
 
@@ -107,7 +119,7 @@ fn stage(environment: Environment) -> &'static str {
     }
 }
 
-fn scope(endpoint: Endpoint) -> Value {
+pub(crate) fn scope(endpoint: Endpoint) -> Value {
     json!({
         "bot_id": endpoint.bot_id.get(),
         "profile": endpoint.scope.profile.name(),
@@ -115,7 +127,7 @@ fn scope(endpoint: Endpoint) -> Value {
     })
 }
 
-fn decode_cursor(body: &Value) -> Result<Cursor, PollError> {
+pub(crate) fn decode_endpoint(body: &Value) -> Result<Endpoint, PollError> {
     let profile = match body["profile"].as_str() {
         Some("admin") => Profile::Admin,
         Some("tor") => Profile::Tor,
@@ -131,11 +143,6 @@ fn decode_cursor(body: &Value) -> Result<Cursor, PollError> {
         .as_u64()
         .and_then(NonZeroU64::new)
         .ok_or(PollError::Protocol)?;
-    let generation = body["generation"]
-        .as_u64()
-        .and_then(NonZeroU64::new)
-        .ok_or(PollError::Protocol)?;
-    let offset = body["offset"].as_u64().ok_or(PollError::Protocol)?;
     let endpoint = Endpoint {
         scope: Scope {
             profile,
@@ -143,6 +150,19 @@ fn decode_cursor(body: &Value) -> Result<Cursor, PollError> {
         },
         bot_id,
     };
+    if !valid_endpoint(endpoint) {
+        return Err(PollError::Protocol);
+    }
+    Ok(endpoint)
+}
+
+fn decode_cursor(body: &Value) -> Result<Cursor, PollError> {
+    let endpoint = decode_endpoint(body)?;
+    let generation = body["generation"]
+        .as_u64()
+        .and_then(NonZeroU64::new)
+        .ok_or(PollError::Protocol)?;
+    let offset = body["offset"].as_u64().ok_or(PollError::Protocol)?;
     let cursor = Cursor {
         endpoint,
         generation,

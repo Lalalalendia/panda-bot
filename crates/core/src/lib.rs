@@ -2,6 +2,7 @@
 pub mod delivery;
 mod http_client;
 pub mod inbox;
+pub mod tor_delivery;
 pub mod tor_http;
 pub mod tor_inbox;
 pub mod worker_gateway;
