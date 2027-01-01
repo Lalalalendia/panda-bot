@@ -67,6 +67,18 @@ impl Session {
         self.status
     }
 
+    pub fn restriction_id(self) -> Option<u64> {
+        self.restriction
+    }
+
+    pub fn policy_revision(self) -> u64 {
+        self.config.revision
+    }
+
+    pub fn updated_at(self) -> u64 {
+        self.updated_at
+    }
+
     pub fn version(self) -> u64 {
         self.version
     }

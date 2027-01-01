@@ -4,6 +4,7 @@ use panda_core::{Profile, Scope};
 pub mod captcha;
 pub mod filters;
 pub mod flood;
+pub mod newcomer;
 pub mod policy;
 pub mod raid;
 pub mod repeat;
