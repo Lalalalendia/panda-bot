@@ -1,8 +1,8 @@
 //! One message-level coordination boundary, before any durable effect.
 use super::{
     decide, filters, flood, newcomer, repeat, scam, spam, ActorStatus, AuthoritySnapshot, Decision,
-    Disposition, Evidence, Finding, MessageKind, Mode, Observation, ObservationKey, Policy, Reason, Sender,
-    Signal, MAX_SIGNALS,
+    Disposition, Evidence, Finding, MessageKind, Mode, Observation, ObservationKey, Policy, Reason,
+    Sender, Signal, MAX_SIGNALS,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -107,19 +107,31 @@ impl Feed {
 
     fn stateful(&mut self, inputs: &Inputs<'_>) {
         if self.policy.modes.flood != Mode::Off {
-            match inputs.flood.filter(|r| r.matches(self.observation, self.policy)) {
+            match inputs
+                .flood
+                .filter(|r| r.matches(self.observation, self.policy))
+            {
                 Some(r) => match r.value {
-                    flood::Outcome::Counted(counts) if flood_category_matches(self.observation.kind, counts.category) => self.finding(r.value.finding()),
-                    flood::Outcome::Ignored => {},
+                    flood::Outcome::Counted(counts)
+                        if flood_category_matches(self.observation.kind, counts.category) =>
+                    {
+                        self.finding(r.value.finding())
+                    }
+                    flood::Outcome::Ignored => {}
                     _ => self.missing(Check::Flood),
                 },
                 None => self.missing(Check::Flood),
             }
         }
         if self.policy.modes.repetition != Mode::Off {
-            match inputs.repetition.filter(|r| r.matches(self.observation, self.policy)) {
+            match inputs
+                .repetition
+                .filter(|r| r.matches(self.observation, self.policy))
+            {
                 Some(r) => match r.value {
-                    repeat::Outcome::Counted(_) | repeat::Outcome::Ignored => self.finding(r.value.finding()),
+                    repeat::Outcome::Counted(_) | repeat::Outcome::Ignored => {
+                        self.finding(r.value.finding())
+                    }
                     _ => self.missing(Check::Repetition),
                 },
                 None => self.missing(Check::Repetition),
@@ -129,9 +141,13 @@ impl Feed {
 
     fn content(&mut self, inputs: &Inputs<'_>) {
         if self.policy.modes.scam != Mode::Off {
-            match inputs.scam.filter(|r| r.matches(self.observation, self.policy)) {
+            match inputs
+                .scam
+                .filter(|r| r.matches(self.observation, self.policy))
+            {
                 Some(r) => self.accept(
-                    Check::Scam, &r.value.signals,
+                    Check::Scam,
+                    &r.value.signals,
                     |reason| reason == Reason::ScamIndicator,
                     r.value.complete() && r.value.status != scam::Status::Disabled,
                 ),
@@ -139,21 +155,33 @@ impl Feed {
             }
         }
         if self.policy.modes.link_word != Mode::Off {
-            match inputs.links.filter(|r| r.matches(self.observation, self.policy)) {
+            match inputs
+                .links
+                .filter(|r| r.matches(self.observation, self.policy))
+            {
                 Some(r) => self.accept(
-                    Check::LinksAndWords, &r.value.signals,
+                    Check::LinksAndWords,
+                    &r.value.signals,
                     |reason| matches!(reason, Reason::ProhibitedLink | Reason::ProhibitedWord),
                     r.value.complete() && r.value.status != filters::Status::Disabled,
                 ),
                 None => self.missing(Check::LinksAndWords),
             }
             if inputs.newcomer_links_required {
-                match inputs.newcomer_links.filter(|r| r.matches(self.observation, self.policy)) {
+                match inputs
+                    .newcomer_links
+                    .filter(|r| r.matches(self.observation, self.policy))
+                {
                     Some(r) => match r.value {
                         newcomer::LinkOutcome::Signal(signal) => self.accept(
-                            Check::NewcomerLinks, &[signal], |reason| reason == Reason::ProhibitedLink, true,
+                            Check::NewcomerLinks,
+                            &[signal],
+                            |reason| reason == Reason::ProhibitedLink,
+                            true,
                         ),
-                        newcomer::LinkOutcome::Off | newcomer::LinkOutcome::Exempt | newcomer::LinkOutcome::NoSignal => {},
+                        newcomer::LinkOutcome::Off
+                        | newcomer::LinkOutcome::Exempt
+                        | newcomer::LinkOutcome::NoSignal => {}
                         newcomer::LinkOutcome::Unavailable => self.missing(Check::NewcomerLinks),
                     },
                     None => self.missing(Check::NewcomerLinks),
@@ -166,8 +194,14 @@ impl Feed {
 fn flood_category_matches(kind: MessageKind, category: flood::Category) -> bool {
     match kind {
         MessageKind::EditedText | MessageKind::EditedCaption => category == flood::Category::Edit,
-        MessageKind::Text => matches!(category, flood::Category::Publication | flood::Category::Command),
-        MessageKind::Forwarded => matches!(category, flood::Category::Publication | flood::Category::Edit),
+        MessageKind::Text => matches!(
+            category,
+            flood::Category::Publication | flood::Category::Command
+        ),
+        MessageKind::Forwarded => matches!(
+            category,
+            flood::Category::Publication | flood::Category::Edit
+        ),
         MessageKind::Caption | MessageKind::Album => category == flood::Category::Publication,
         MessageKind::Unsupported | MessageKind::Service => false,
     }
@@ -185,9 +219,17 @@ pub fn coordinate(
 ) -> Coordinated {
     let base = decide(observation, policy, authority, &[]);
     if base.disposition == Disposition::Ignored {
-        return Coordinated { decision: base, incomplete: Vec::new() };
+        return Coordinated {
+            decision: base,
+            incomplete: Vec::new(),
+        };
     }
-    let mut feed = Feed { observation, policy, signals: Vec::new(), incomplete: Vec::new() };
+    let mut feed = Feed {
+        observation,
+        policy,
+        signals: Vec::new(),
+        incomplete: Vec::new(),
+    };
     if authority.actor_status == ActorStatus::Uncertain
         || !matches!(observation.sender, Sender::User(id) if id > 0)
     {
@@ -199,10 +241,20 @@ pub fn coordinate(
     if policy.modes.spam != Mode::Off {
         if let Some(input) = inputs.spam {
             let assessment = spam::assess(
-                input.rules, observation, policy, authority, input.facts,
-                spam::Feed { signals: &feed.signals, complete: feed.incomplete.is_empty() },
+                input.rules,
+                observation,
+                policy,
+                authority,
+                input.facts,
+                spam::Feed {
+                    signals: &feed.signals,
+                    complete: feed.incomplete.is_empty(),
+                },
             );
-            if matches!(assessment.status, spam::Status::Unavailable | spam::Status::Disabled) {
+            if matches!(
+                assessment.status,
+                spam::Status::Unavailable | spam::Status::Disabled
+            ) {
                 feed.missing(Check::Spam);
             }
             decision = assessment.decision;
@@ -221,7 +273,10 @@ pub fn coordinate(
             other => other,
         };
     }
-    Coordinated { decision, incomplete: feed.incomplete }
+    Coordinated {
+        decision,
+        incomplete: feed.incomplete,
+    }
 }
 
 #[cfg(test)]
