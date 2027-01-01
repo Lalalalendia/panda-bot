@@ -99,3 +99,38 @@ test("poll boundaries across all profiles and malformed JSON field types", () =>
     }
   }
 });
+
+test("anonymous poll updates are allowed only for Promo", async () => {
+  const update = {
+    update_id: 8,
+    poll: {
+      id: "fixture-poll", question: "Book?",
+      options: [{ text: "One", voter_count: 2 }, { text: "Two", voter_count: 3 }],
+      total_voter_count: 5, is_closed: true, is_anonymous: true,
+      type: "regular", allows_multiple_answers: false,
+    },
+  };
+  const body = { offset: 8, limit: 50, timeout: 25, allowed_updates: ["poll", "poll_answer"] };
+  for (const PROFILE of ["promo", "admin", "tor"]) {
+    const env = { ...bindings, PROFILE };
+    const req = new Request("https://worker.invalid/v1/test/" + PROFILE + "/getUpdates", {
+      method: "POST",
+      headers: { authorization: "Bearer " + env.GATEWAY_KEY, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    let calls = 0;
+    const res = await handle(req, env, (_, init) => {
+      calls++;
+      assert.deepEqual(JSON.parse(init.body), body);
+      return Response.json({ ok: true, result: [update] });
+    }, timingSafeEqual);
+    if (PROFILE === "promo") {
+      assert.equal(res.status, 200);
+      assert.deepEqual((await res.json()).result, [update]);
+      assert.equal(calls, 1);
+    } else {
+      assert.equal(res.status, 400);
+      assert.equal(calls, 0);
+    }
+  }
+});

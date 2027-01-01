@@ -10,7 +10,7 @@ const profiles = new Map([
     "banChatMember", "unbanChatMember", "deleteMessage", "sendPhoto", "sendPoll"])],
 ]);
 const baseUpdates = ["message", "callback_query", "my_chat_member"];
-const extraUpdates = ["chat_join_request", "chat_member", "poll_answer",
+const extraUpdates = ["chat_join_request", "chat_member", "poll", "poll_answer",
   "channel_post", "edited_message", "edited_channel_post"];
 export const fileLimit = 20 * 1024 * 1024;
 export const fileId = /^[a-zA-Z0-9_-]{1,512}$/;

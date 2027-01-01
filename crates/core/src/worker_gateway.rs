@@ -218,6 +218,7 @@ impl Poller for WorkerPoller {
             types.extend([
                 "chat_join_request",
                 "chat_member",
+                "poll",
                 "poll_answer",
                 "channel_post",
                 "edited_message",

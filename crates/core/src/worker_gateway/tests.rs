@@ -191,3 +191,46 @@ fn rejects_untrusted_origin_and_invalid_key_before_io() {
         Err(PollError::Unauthorized)
     ));
 }
+
+#[tokio::test]
+async fn promo_receives_anonymous_poll_totals_without_changing_other_profiles() -> Result<(), PollError> {
+    let server = MockServer::start().await;
+    ready(&server, Profile::Promo, false).await;
+    let update = json!({
+        "update_id": 8,
+        "poll": {"id": "fixture-poll", "question": "Book?", "options": [
+            {"text": "One", "voter_count": 2}, {"text": "Two", "voter_count": 3}
+        ], "total_voter_count": 5, "is_closed": true, "is_anonymous": true,
+        "type": "regular", "allows_multiple_answers": false}
+    });
+    Mock::given(method("POST"))
+        .and(path("/v1/test/promo/getUpdates"))
+        .and(body_json(json!({
+            "offset": 8, "limit": 50, "timeout": 25,
+            "allowed_updates": ["message", "callback_query", "my_chat_member",
+                "chat_join_request", "chat_member", "poll", "poll_answer",
+                "channel_post", "edited_message", "edited_channel_post"]
+        })))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "ok": true, "source": "telegram", "result": [update.clone()]
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let origin = server.uri();
+    tokio::task::spawn_blocking(move || -> Result<(), PollError> {
+        let mut worker = WorkerPoller::build(scope(Profile::Promo), &origin, &"a".repeat(32), true)?;
+        assert!(!worker.webhook_active()?);
+        let updates = worker.updates(8, 50)?;
+        assert_eq!(updates.len(), 1);
+        assert_eq!(updates[0].id, 8);
+        let actual: Value = serde_json::from_slice(&updates[0].payload)
+            .map_err(|_| PollError::Protocol)?;
+        assert_eq!(actual, update);
+        Ok(())
+    })
+    .await
+    .map_err(|_| PollError::Unavailable)??;
+    server.verify().await;
+    Ok(())
+}
