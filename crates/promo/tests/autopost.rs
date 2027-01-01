@@ -58,7 +58,7 @@ fn fixture() -> (Policy, Request, Authority) {
         controller_id: 10,
         controller_authorized: true,
         bot_can_post: true,
-        public_book_in_scope: true,
+        public_content_in_scope: true,
         channel_kind: ChatKind::Channel,
         official_destination: false,
         first_public: Some(FirstPublicFact {
@@ -303,7 +303,7 @@ fn revocation_and_hidden_book_prevent_enqueue() -> Result<(), Denial> {
             ..auth
         },
         Authority {
-            public_book_in_scope: false,
+            public_content_in_scope: false,
             ..auth
         },
         Authority {

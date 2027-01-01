@@ -160,7 +160,7 @@ pub struct Authority<R = Request> {
     pub controller_id: i64,
     pub controller_authorized: bool,
     pub bot_can_post: bool,
-    pub public_book_in_scope: bool,
+    pub public_content_in_scope: bool,
     pub channel_kind: ChatKind,
     pub official_destination: bool,
     pub first_public: Option<FirstPublicFact>,
@@ -248,6 +248,10 @@ pub(crate) fn check_common_policy(
         || scope.bot_id <= 0
         || scope.chat_id >= 0
         || request.community_revision == 0
+        || matches!(
+            policy.community.selection,
+            Selection::Translator(id) | Selection::Team(id) | Selection::Book(id) if id <= 0
+        )
         || policy.community.controller_id <= 0
         || request.template_revision == 0
         || request.schedule_revision == 0
@@ -382,7 +386,7 @@ pub(crate) fn check_authority<R: PartialEq>(
     if authority.controller_id != policy.community.controller_id
         || !authority.controller_authorized
         || !authority.bot_can_post
-        || !authority.public_book_in_scope
+        || !authority.public_content_in_scope
         || !authority.source_current
         || authority.channel_kind != ChatKind::Channel
         || authority.official_destination != official

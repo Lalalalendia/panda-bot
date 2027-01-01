@@ -109,6 +109,7 @@ pub struct DigestPreview {
     template: Template,
     html: String,
     visible_units: usize,
+    valid_until: u64,
     collection_url: Option<String>,
     visible: Vec<VisibleBook>,
 }
@@ -132,6 +133,16 @@ impl DigestPreview {
 
     pub fn visible_books(&self) -> &[VisibleBook] {
         &self.visible
+    }
+
+    fn same_payload(&self, other: &Self) -> bool {
+        self.request == other.request
+            && self.controller_id == other.controller_id
+            && self.template == other.template
+            && self.html == other.html
+            && self.visible_units == other.visible_units
+            && self.collection_url == other.collection_url
+            && self.visible == other.visible
     }
 }
 
@@ -193,14 +204,16 @@ struct DigestBuilder {
     html: String,
     visible_units: usize,
     books: Vec<VisibleBook>,
+    valid_until: u64,
 }
 
 impl DigestBuilder {
-    fn new(template: Template) -> Self {
+    fn new(template: Template, valid_until: u64) -> Self {
         Self {
             html: template.heading().to_owned(),
             visible_units: units(template.heading()),
             books: Vec::new(),
+            valid_until,
         }
     }
 
@@ -217,6 +230,7 @@ impl DigestBuilder {
     }
 
     fn book(&mut self, book: &PublicBook<'_>, rank: Option<u32>, readers: Option<u64>) {
+        self.valid_until = self.valid_until.min(book.valid_until);
         self.books.push(VisibleBook {
             id: book.id,
             revision: book.revision,
@@ -255,6 +269,7 @@ impl DigestBuilder {
             template: policy.template,
             html: self.html,
             visible_units: self.visible_units,
+            valid_until: self.valid_until,
             collection_url,
             visible: self.books,
         })
@@ -292,7 +307,7 @@ pub fn prepare_collection(
     {
         return Err(Denial::Invalid);
     }
-    let mut builder = DigestBuilder::new(policy.template);
+    let mut builder = DigestBuilder::new(policy.template, batch.valid_until);
     builder.line(&truncate(batch.title.trim(), 256), true);
     if !batch.description.trim().is_empty() {
         builder.line(&truncate(batch.description.trim(), 400), false);
@@ -307,7 +322,10 @@ pub fn prepare_collection(
             builder.book(entry.book, None, None);
         }
     }
-    builder.line(&format!("Публичных книг в подборке: {}", builder.books.len()), false);
+    builder.line(
+        &format!("Публичных книг в выбранной области: {}", builder.books.len()),
+        false,
+    );
     builder.finish(policy, request, Some(url))
 }
 
@@ -347,9 +365,13 @@ pub fn prepare_ranking(
     {
         return Err(Denial::Invalid);
     }
-    let mut builder = DigestBuilder::new(policy.template);
+    let mut builder = DigestBuilder::new(
+        policy.template,
+        batch.valid_until.min(batch.generated_at.saturating_add(MAX_RANK_AGE)),
+    );
     builder.line(&format!("Популярные книги TOR — {}", period.label()), true);
     builder.line("Подтверждённые уникальные читатели бесплатных глав.", false);
+    builder.line("Исходные позиции TOR после фильтрации.", false);
     builder.line(&format!("Срез UTC (Unix): {until_epoch}"), false);
     let mut seen = BTreeSet::new();
     let mut previous = None;
@@ -391,7 +413,10 @@ pub fn plan_digest(
 ) -> Result<DigestIntentPlan, Denial> {
     let request = fresh.request;
     check_request(policy, request, now)?;
-    if approved != fresh
+    if now >= fresh.valid_until {
+        return Err(Denial::StaleAuthority);
+    }
+    if !approved.same_payload(fresh)
         || fresh.controller_id != policy.community.controller_id
         || fresh.template != policy.template
     {
