@@ -1,5 +1,5 @@
 //! Local anti-scam evidence. No network, identity verdict or sanctions.
-mod address;
+pub(super) mod address;
 mod rules;
 
 pub use rules::*;

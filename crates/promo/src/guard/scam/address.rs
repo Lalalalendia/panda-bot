@@ -9,14 +9,14 @@ enum Scheme {
 }
 
 #[derive(Clone, Eq, PartialEq)]
-pub(super) struct Address {
+pub(in crate::guard) struct Address {
     scheme: Scheme,
     pub host: String,
     port: u16,
     suffix: String,
 }
 
-pub(super) fn host(value: &str) -> Option<String> {
+pub(in crate::guard) fn host(value: &str) -> Option<String> {
     let value = value.strip_suffix('.').unwrap_or(value);
     if value.len() > 253 || !value.is_ascii() || !value.contains('.') {
         return None;
