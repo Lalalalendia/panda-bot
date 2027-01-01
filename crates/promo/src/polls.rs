@@ -104,10 +104,7 @@ impl Draft {
                 question_id,
                 question_revision,
                 correct_option,
-            } if question_id == 0
-                || question_revision == 0
-                || !ids.contains(&correct_option) =>
-            {
+            } if question_id == 0 || question_revision == 0 || !ids.contains(&correct_option) => {
                 Err(Denial::Invalid)
             }
             _ => Ok(()),
@@ -231,7 +228,10 @@ impl Round {
 
     fn next(&self, phase: Phase) -> Result<Self, Denial> {
         let mut next = self.clone();
-        next.revision = self.revision.checked_add(1).ok_or(Denial::RevisionExhausted)?;
+        next.revision = self
+            .revision
+            .checked_add(1)
+            .ok_or(Denial::RevisionExhausted)?;
         next.phase = phase;
         Ok(next)
     }
@@ -303,12 +303,7 @@ impl Round {
         }
     }
 
-    fn check_result(
-        &self,
-        key: RoundKey,
-        revision: u64,
-        phase: Phase,
-    ) -> Result<(), Denial> {
+    fn check_result(&self, key: RoundKey, revision: u64, phase: Phase) -> Result<(), Denial> {
         if key != self.key() {
             return Err(Denial::WrongRound);
         }
@@ -336,12 +331,7 @@ impl Round {
 
     /// Disabling new rounds does not itself close an existing native poll.
     /// Closing requires an explicit current grant and a confirmed own receipt.
-    pub fn begin_close(
-        &self,
-        policy: Policy,
-        auth: Authority,
-        now: u64,
-    ) -> Result<Self, Denial> {
+    pub fn begin_close(&self, policy: Policy, auth: Authority, now: u64) -> Result<Self, Denial> {
         self.check(policy, auth, now)?;
         if self.phase != Phase::Open {
             return Err(Denial::WrongPhase);
@@ -387,12 +377,19 @@ impl Round {
             return Err(Denial::OldAggregate);
         }
         if update.options.len() != self.draft.options.len()
-            || update.options.iter().try_fold(0_u64, |sum, n| sum.checked_add(*n))
+            || update
+                .options
+                .iter()
+                .try_fold(0_u64, |sum, n| sum.checked_add(*n))
                 != Some(update.voters)
         {
             return Err(Denial::InvalidAggregate);
         }
-        let mut next = self.next(if update.closed { Phase::Closed } else { self.phase })?;
+        let mut next = self.next(if update.closed {
+            Phase::Closed
+        } else {
+            self.phase
+        })?;
         next.totals = Some(Totals {
             sequence: update.sequence,
             voters: update.voters,
@@ -501,7 +498,9 @@ pub fn plan_advance(
     });
     Ok(Advance {
         expected_revision,
-        next_revision: expected_revision.checked_add(1).ok_or(Denial::RevisionExhausted)?,
+        next_revision: expected_revision
+            .checked_add(1)
+            .ok_or(Denial::RevisionExhausted)?,
         next,
     })
 }

@@ -210,7 +210,8 @@ fn unknown_launch_cannot_start_again_or_invent_receipt() -> Result<(), Denial> {
     let value = draft(Kind::TranslationVote);
     let round = Round::new(value.clone())?;
     let sending = round.begin(policy(&round), &value, auth(&round), NOW)?;
-    let unknown = sending.launch_result(sending.key(), sending.revision(), LaunchResult::Unknown)?;
+    let unknown =
+        sending.launch_result(sending.key(), sending.revision(), LaunchResult::Unknown)?;
     assert_eq!(unknown.phase(), Phase::Unknown);
     assert_eq!(
         unknown.begin(policy(&unknown), &value, auth(&unknown), NOW),
@@ -327,7 +328,10 @@ fn cancellation_and_stop_rights_are_independent() -> Result<(), Denial> {
         can_stop_own_poll: false,
         ..auth(&round)
     };
-    assert_eq!(round.begin_close(policy(&round), proof, NOW), Err(Denial::Unauthorized));
+    assert_eq!(
+        round.begin_close(policy(&round), proof, NOW),
+        Err(Denial::Unauthorized)
+    );
     let disabled = Policy {
         votes_enabled: false,
         ..policy(&round)
@@ -370,6 +374,10 @@ fn quiz_advances_only_from_confirmed_final_round_and_exact_session() -> Result<(
         round_limit: 1,
         ..session
     };
-    assert!(plan_advance(last, 8, &closed, policy(&closed), auth(&closed), NOW)?.next.is_none());
+    assert!(
+        plan_advance(last, 8, &closed, policy(&closed), auth(&closed), NOW)?
+            .next
+            .is_none()
+    );
     Ok(())
 }

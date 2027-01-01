@@ -3,8 +3,8 @@
 
 use crate::{
     autopost::{
-        plan_enqueue_inner, prepare_preview_inner, Authority, ExistingIntent, IntentPlan, Policy, PostKey,
-        Preview, Purpose, Request, Source, Trigger, Window,
+        plan_enqueue_inner, prepare_preview_inner, Authority, ExistingIntent, IntentPlan, Policy,
+        PostKey, Preview, Purpose, Request, Source, Trigger, Window,
     },
     book_card::CardPreview,
     community::Scope,
@@ -149,7 +149,10 @@ pub fn plan_change(
         return Err(Denial::Unavailable);
     }
     Ok(Placement {
-        revision: placement.revision.checked_add(1).ok_or(Denial::RevisionExhausted)?,
+        revision: placement
+            .revision
+            .checked_add(1)
+            .ok_or(Denial::RevisionExhausted)?,
         book_id: authority.requested_book,
         ..placement
     })

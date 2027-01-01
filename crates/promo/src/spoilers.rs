@@ -129,7 +129,10 @@ fn verify_spans(spans: &[Span], boundaries: &[usize], total: usize) -> Result<()
         if span.offset != cursor || span.length == 0 {
             return Err(Denial::InvalidEntities);
         }
-        let end = span.offset.checked_add(span.length).ok_or(Denial::InvalidEntities)?;
+        let end = span
+            .offset
+            .checked_add(span.length)
+            .ok_or(Denial::InvalidEntities)?;
         if boundaries.binary_search(&end).is_err() {
             return Err(Denial::InvalidEntities);
         }
@@ -153,22 +156,23 @@ pub fn prepare_private(input: PrivateInput<'_>, now: u64) -> Result<Masked<'_>, 
     check_identity(input.identity, now)?;
     let limit = match input.media {
         Media::None => TEXT_LIMIT,
-        Media::Photo { reference, validated } | Media::Video { reference, validated }
-            if reference > 0 && validated =>
-        {
-            CAPTION_LIMIT
+        Media::Photo {
+            reference,
+            validated,
         }
+        | Media::Video {
+            reference,
+            validated,
+        } if reference > 0 && validated => CAPTION_LIMIT,
         _ => return Err(Denial::UnsupportedMedia),
     };
     if input.text.len() > MAX_TEXT_BYTES || input.text.encode_utf16().count() > limit {
         return Err(Denial::OverLimit);
     }
-    if input
-        .text
-        .chars()
-        .any(|c| (c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
-            || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'))
-        || (input.media == Media::None && input.text.trim().is_empty())
+    if input.text.chars().any(|c| {
+        (c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
+            || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+    }) || (input.media == Media::None && input.text.trim().is_empty())
     {
         return Err(Denial::Invalid);
     }
@@ -178,7 +182,10 @@ pub fn prepare_private(input: PrivateInput<'_>, now: u64) -> Result<Masked<'_>, 
     let boundaries = boundaries(input.text);
     let total = boundaries.last().copied().unwrap_or(0);
     let spans = if input.spans.is_empty() && total > 0 {
-        vec![Span { offset: 0, length: total }]
+        vec![Span {
+            offset: 0,
+            length: total,
+        }]
     } else {
         input.spans.to_vec()
     };

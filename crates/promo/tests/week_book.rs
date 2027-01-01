@@ -156,7 +156,8 @@ fn preview(
     trigger: Trigger,
 ) -> Result<WeekPreview, Denial> {
     let view = showcase(config, access, &[candidate(1), candidate(2)])?;
-    let current = current_book(config, placement, &view, &access, NOW)?.ok_or(Denial::Unavailable)?;
+    let current =
+        current_book(config, placement, &view, &access, NOW)?.ok_or(Denial::Unavailable)?;
     prepare_post(
         config,
         current,
@@ -244,9 +245,18 @@ fn read_and_post_opt_in_are_independent() -> Result<(), Denial> {
     let (mut config, placement, access, policy) = fixture();
     config.post_enabled = false;
     let view = showcase(config, access, &[candidate(1)])?;
-    let current = current_book(config, placement, &view, &access, NOW)?.ok_or(Denial::Unavailable)?;
+    let current =
+        current_book(config, placement, &view, &access, NOW)?.ok_or(Denial::Unavailable)?;
     assert_eq!(
-        prepare_post(config, current, &policy, &card(1)?, 18, Trigger::Manual, NOW),
+        prepare_post(
+            config,
+            current,
+            &policy,
+            &card(1)?,
+            18,
+            Trigger::Manual,
+            NOW
+        ),
         Err(Denial::Disabled)
     );
     config.enabled = false;
