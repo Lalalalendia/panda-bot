@@ -310,10 +310,7 @@ fn many_to_many_links_remain_scoped() -> Result<(), Denial> {
     let second = plan_link(&other, &other_auth, 3, other_link, None, &other_proof, NOW)?;
     assert_eq!(first.link.book_id, second.link.book_id);
     assert_ne!(first.fence.scope, second.fence.scope);
-    let next_book = BookLink {
-        book_id: 9,
-        ..link
-    };
+    let next_book = BookLink { book_id: 9, ..link };
     let next_proof = BookEvidence {
         book_id: 9,
         ..proof
