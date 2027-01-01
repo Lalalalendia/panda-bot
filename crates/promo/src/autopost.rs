@@ -16,6 +16,7 @@ pub enum Source {
         occurrence_id: u64,
     },
     ManualDraft(u64),
+    WeekSlot(u64),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,6 +26,7 @@ pub enum Purpose {
     Recommendation,
     Collection,
     Ranking,
+    WeekBook,
 }
 
 /// Stable logical identity. Neither trigger nor revisions belong in this key.
@@ -230,6 +232,7 @@ fn valid_source(request: Request) -> bool {
             },
             Purpose::Recommendation,
         ) => schedule_id > 0 && occurrence_id > 0,
+        (Source::WeekSlot(id), Purpose::WeekBook) => id > 0 && request.key.repost_id.is_none(),
         (Source::ManualDraft(id), Purpose::Recommendation) => {
             id > 0 && request.trigger == Trigger::Manual
         }
@@ -315,7 +318,11 @@ pub fn prepare_preview(
     {
         return Err(Denial::PreviewChanged);
     }
-    let heading = policy.template.heading();
+    let heading = if request.key.purpose == Purpose::WeekBook {
+        "Книга недели\n\n"
+    } else {
+        policy.template.heading()
+    };
     let limit = match card.mode() {
         CardMode::Text => TEXT_LIMIT,
         CardMode::Photo(_) => CAPTION_LIMIT,
@@ -388,7 +395,8 @@ pub(crate) fn check_authority<R: PartialEq>(
         || !authority.bot_can_post
         || !authority.public_content_in_scope
         || !authority.source_current
-        || authority.channel_kind != ChatKind::Channel
+        || (authority.channel_kind != ChatKind::Channel
+            && (official || context.key.purpose != Purpose::WeekBook))
         || authority.official_destination != official
         || (official && !authority.official_admin)
         || (context.trigger == Trigger::Manual && !authority.manual_confirmed)

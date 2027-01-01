@@ -8,3 +8,5 @@ pub mod community_settings;
 pub mod polls;
 pub mod public_digest;
 pub mod showcase;
+pub mod spoilers;
+pub mod week_book;

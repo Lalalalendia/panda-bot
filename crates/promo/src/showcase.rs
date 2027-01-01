@@ -219,6 +219,10 @@ pub struct Showcase {
 }
 
 impl Showcase {
+    pub(crate) fn valid_until(&self) -> u64 {
+        self.valid_until
+    }
+
     pub(crate) fn eligible_books(
         &self,
         snapshot: &Snapshot,
