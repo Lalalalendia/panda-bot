@@ -145,13 +145,18 @@ impl Live {
     pub(super) fn contact_valid(self) -> bool {
         self.contact.valid(self.key, self.now)
             && match self.contact {
-                Contact::Temporary { until, .. } => self.episode_started.checked_add(300).is_some_and(|max| until <= max),
+                Contact::Temporary { until, .. } => self
+                    .episode_started
+                    .checked_add(300)
+                    .is_some_and(|max| until <= max),
                 _ => true,
             }
     }
 
     pub(super) fn uncertain_lists(self) -> bool {
-        [self.captcha_list, self.admission_list].into_iter().any(|r| matches!(r, ListResult::Conflict | ListResult::Unavailable))
+        [self.captcha_list, self.admission_list]
+            .into_iter()
+            .any(|r| matches!(r, ListResult::Conflict | ListResult::Unavailable))
     }
 
     pub(super) fn exempt(self) -> bool {

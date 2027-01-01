@@ -27,10 +27,16 @@ impl Session {
         if !config.valid() || !round.valid(config.kind) {
             return Err(Problem::Config);
         }
-        if config.revision != live.policy_revision || admission::plan(live) != admission::Admission::Challenge {
+        if config.revision != live.policy_revision
+            || admission::plan(live) != admission::Admission::Challenge
+        {
             return Err(Problem::Authority);
         }
-        let deadline = live.contact.limit(live.now.checked_add(config.timeout).ok_or(Problem::Config)?);
+        let deadline = live.contact.limit(
+            live.now
+                .checked_add(config.timeout)
+                .ok_or(Problem::Config)?,
+        );
         let mut rounds = [None; MAX_ATTEMPTS as usize];
         rounds[0] = Some(round.handle);
         Ok(Self {
@@ -98,8 +104,10 @@ impl Session {
         match self.key.flow {
             Flow::Request => live.membership == Membership::Pending && live.can_invite,
             Flow::Member => {
-                self.restriction.is_some_and(|id| live.membership == Membership::RestrictedOwned(id))
-                    && live.can_restrict && live.supergroup
+                self.restriction
+                    .is_some_and(|id| live.membership == Membership::RestrictedOwned(id))
+                    && live.can_restrict
+                    && live.supergroup
             }
         }
     }
@@ -117,12 +125,14 @@ impl Session {
     }
 
     fn stop_status(self, live: Live) -> Status {
-        if live.fresh() && self.key.flow == Flow::Request
+        if live.fresh()
+            && self.key.flow == Flow::Request
             && live.membership == Membership::ExternalApproval
             && !matches!(self.status, Status::Acting { .. })
         {
             Status::ExternalApproval
-        } else if live.fresh() && self.restriction.is_none()
+        } else if live.fresh()
+            && self.restriction.is_none()
             && (!live.enabled || live.policy_revision != self.config.revision || live.exempt())
             && !matches!(self.status, Status::Acting { .. })
         {
@@ -144,7 +154,10 @@ impl Session {
     /// not reissued; reconciliation is manual.
     pub fn reconcile(self, live: Live) -> Result<Self, Problem> {
         self.validate(live)?;
-        if matches!(self.status, Status::Confirmed(_) | Status::ExternalApproval | Status::Cancelled | Status::Manual) {
+        if matches!(
+            self.status,
+            Status::Confirmed(_) | Status::ExternalApproval | Status::Cancelled | Status::Manual
+        ) {
             return Ok(self);
         }
         if !self.active(live) {
@@ -162,7 +175,12 @@ impl Session {
         Ok(self.changed(live.now, status))
     }
 
-    pub fn delivery(mut self, live: Live, handle: Handle, delivery: Delivery) -> Result<Self, Problem> {
+    pub fn delivery(
+        mut self,
+        live: Live,
+        handle: Handle,
+        delivery: Delivery,
+    ) -> Result<Self, Problem> {
         self.validate(live)?;
         if self.status != Status::Created {
             return Err(Problem::WrongPhase);
@@ -185,9 +203,15 @@ impl Session {
         Ok(self.changed(live.now, Status::Manual))
     }
 
-    pub fn answer(mut self, live: Live, answer: Callback, verifier: &impl Verify) -> Result<Self, Problem> {
+    pub fn answer(
+        mut self,
+        live: Live,
+        answer: Callback,
+        verifier: &impl Verify,
+    ) -> Result<Self, Problem> {
         self.validate(live)?;
-        if answer.key != self.key || answer.actor != self.key.user || answer.contact != self.contact {
+        if answer.key != self.key || answer.actor != self.key.user || answer.contact != self.contact
+        {
             return Err(Problem::Scope);
         }
         if answer.inbox_id == 0 {
@@ -199,7 +223,8 @@ impl Session {
         if self.status != Status::Pending {
             return Err(Problem::WrongPhase);
         }
-        if answer.handle != self.round.handle || answer.choice >= self.round.choices
+        if answer.handle != self.round.handle
+            || answer.choice >= self.round.choices
             || self.message != Some(answer.message)
         {
             return Err(Problem::InvalidCallback);
@@ -261,13 +286,19 @@ impl Session {
         if !self.active(live) {
             return Ok(self.changed(live.now, self.stop_status(live)));
         }
-        if attempt == 0 || !matches!(decision, Decision::ApproveRequest | Decision::DeclineRequest) {
+        if attempt == 0
+            || !matches!(
+                decision,
+                Decision::ApproveRequest | Decision::DeclineRequest
+            )
+        {
             return Err(Problem::Authority);
         }
         // A pass cannot approve after its deadline. A decline is only
         // eligible while the exact pending request and contact remain current.
         if live.now - self.updated_at > 30
-            || (decision == Decision::ApproveRequest && live.now >= self.deadline) {
+            || (decision == Decision::ApproveRequest && live.now >= self.deadline)
+        {
             return Ok(self.changed(live.now, Status::Manual));
         }
         Ok(self.changed(live.now, Status::Acting { decision, attempt }))
@@ -275,7 +306,11 @@ impl Session {
 
     pub fn receipt(self, live: Live, attempt: u64, result: Receipt) -> Result<Self, Problem> {
         self.validate(live)?;
-        let Status::Acting { decision, attempt: expected } = self.status else {
+        let Status::Acting {
+            decision,
+            attempt: expected,
+        } = self.status
+        else {
             return Err(Problem::WrongPhase);
         };
         if attempt != expected {
@@ -283,7 +318,8 @@ impl Session {
         }
         // Authoritative receipt may arrive after membership changed. If
         // the policy/episode observation is uncertain, reconcile manually.
-        let status = if live.fresh() && live.policy_revision == self.config.revision
+        let status = if live.fresh()
+            && live.policy_revision == self.config.revision
             && result == Receipt::Confirmed
         {
             Status::Confirmed(decision)

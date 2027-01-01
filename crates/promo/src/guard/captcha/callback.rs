@@ -32,7 +32,9 @@ pub fn decode(value: &str) -> Result<(Handle, u8), Problem> {
         let lo = digit(pair[1]).ok_or(Problem::InvalidCallback)?;
         handle[index] = (hi << 4) | lo;
     }
-    let choice = bytes[36].checked_sub(b'0').ok_or(Problem::InvalidCallback)?;
+    let choice = bytes[36]
+        .checked_sub(b'0')
+        .ok_or(Problem::InvalidCallback)?;
     if handle == [0; 16] || choice >= 6 {
         return Err(Problem::InvalidCallback);
     }

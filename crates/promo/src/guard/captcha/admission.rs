@@ -24,9 +24,7 @@ pub fn plan(live: Live) -> Admission {
     }
     match (live.key.flow, live.membership) {
         (Flow::Request, Membership::ExternalApproval) => Admission::ExternalApproval,
-        (Flow::Request, Membership::Pending)
-            if live.can_invite && live.contact_valid() =>
-        {
+        (Flow::Request, Membership::Pending) if live.can_invite && live.contact_valid() => {
             Admission::Challenge
         }
         (Flow::Member, Membership::Regular)
@@ -35,8 +33,7 @@ pub fn plan(live: Live) -> Admission {
             Admission::RestrictFirst
         }
         (Flow::Member, Membership::RestrictedOwned(id))
-            if id > 0 && live.supergroup && live.can_restrict
-                && live.contact_valid() =>
+            if id > 0 && live.supergroup && live.can_restrict && live.contact_valid() =>
         {
             Admission::Challenge
         }
