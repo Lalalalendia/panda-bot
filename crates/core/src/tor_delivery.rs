@@ -54,13 +54,7 @@ impl TorDelivery {
         response_limit: usize,
     ) -> Result<Value, Failure> {
         self.transport
-            .request(
-                route,
-                &self.credential,
-                body,
-                MAX_REQUEST,
-                response_limit,
-            )
+            .request(route, &self.credential, body, MAX_REQUEST, response_limit)
             .map_err(failure)
     }
 

@@ -45,7 +45,10 @@ async fn claim_begin_and_record_are_fixed_scoped_requests() -> Result<(), Failur
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path(CLAIM))
-        .and(header("authorization", format!("Bearer {}", "a".repeat(32))))
+        .and(header(
+            "authorization",
+            format!("Bearer {}", "a".repeat(32)),
+        ))
         .and(body_json(scope(ENDPOINT)))
         .respond_with(ResponseTemplate::new(200).set_body_json(response()))
         .expect(1)
