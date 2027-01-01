@@ -19,7 +19,10 @@ fn scope(profile: Profile) -> Endpoint {
 async fn wire(server: &MockServer, profile: Profile, name: &str, response: Value) {
     Mock::given(method("POST"))
         .and(path(format!("/v1/test/{}/{name}", profile.name())))
-        .and(header("authorization", format!("Bearer {}", "a".repeat(32))))
+        .and(header(
+            "authorization",
+            format!("Bearer {}", "a".repeat(32)),
+        ))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "ok": true, "source": "telegram", "result": response
         })))

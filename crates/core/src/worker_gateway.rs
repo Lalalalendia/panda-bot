@@ -1,6 +1,6 @@
 //! CORE-001/006/008: HTTP transport adapted from Lalalalendia/bot.
 //! Source: src/telegram.rs at ff30fb6469fb77b7de947791328fae9277bf62f4.
-//! Synchronous poller only; never call this blocking adapter in an async task.
+//! Synchronous poller only; use a dedicated synchronous worker thread.
 mod preflight;
 
 use crate::delivery::Endpoint;
@@ -69,9 +69,8 @@ impl WorkerPoller {
             return Err(PollError::Conflict);
         }
         let base = Url::parse(origin).map_err(|_| PollError::Protocol)?;
-        let local = allow_loopback
-            && base.scheme() == "http"
-            && base.host_str() == Some("127.0.0.1");
+        let local =
+            allow_loopback && base.scheme() == "http" && base.host_str() == Some("127.0.0.1");
         if (base.scheme() != "https" && !local)
             || base.host_str().is_none()
             || !base.username().is_empty()
@@ -89,8 +88,8 @@ impl WorkerPoller {
         {
             return Err(PollError::Unauthorized);
         }
-        let mut header = HeaderValue::from_str(&format!("Bearer {key}"))
-            .map_err(|_| PollError::Unauthorized)?;
+        let mut header =
+            HeaderValue::from_str(&format!("Bearer {key}")).map_err(|_| PollError::Unauthorized)?;
         header.set_sensitive(true);
         let mut headers = HeaderMap::new();
         headers.insert(AUTHORIZATION, header);
