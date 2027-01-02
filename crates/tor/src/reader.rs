@@ -15,10 +15,22 @@ pub enum ReadCommand {
     Continue,
     Recommendations,
     Digest,
+    Sales,
+    Income,
+    Audience,
+    Issues,
+    Moderation,
+    Releases,
+    Queue,
+    Import,
+    BookStats,
+    Payouts,
+    Teams,
+    Campaigns,
 }
 
 impl ReadCommand {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 21] = [
         Self::Search,
         Self::New,
         Self::Popular,
@@ -28,6 +40,18 @@ impl ReadCommand {
         Self::Continue,
         Self::Recommendations,
         Self::Digest,
+        Self::Sales,
+        Self::Income,
+        Self::Audience,
+        Self::Issues,
+        Self::Moderation,
+        Self::Releases,
+        Self::Queue,
+        Self::Import,
+        Self::BookStats,
+        Self::Payouts,
+        Self::Teams,
+        Self::Campaigns,
     ];
 
     pub fn from_name(name: &str) -> Option<Self> {
@@ -41,6 +65,18 @@ impl ReadCommand {
             "continue" => Some(Self::Continue),
             "recommendations" => Some(Self::Recommendations),
             "digest" => Some(Self::Digest),
+            "sales" => Some(Self::Sales),
+            "income" => Some(Self::Income),
+            "audience" => Some(Self::Audience),
+            "issues" => Some(Self::Issues),
+            "moderation_status" => Some(Self::Moderation),
+            "releases" => Some(Self::Releases),
+            "queue" => Some(Self::Queue),
+            "import" => Some(Self::Import),
+            "book_stats" => Some(Self::BookStats),
+            "payouts" => Some(Self::Payouts),
+            "teams" => Some(Self::Teams),
+            "campaigns" => Some(Self::Campaigns),
             _ => None,
         }
     }
@@ -54,6 +90,18 @@ impl ReadCommand {
             Self::Continue => "F10",
             Self::Recommendations => "F05",
             Self::Digest => "F11",
+            Self::Sales => "F13",
+            Self::Income => "F14",
+            Self::Audience => "F15",
+            Self::Issues => "F16",
+            Self::Moderation => "F17",
+            Self::Releases => "F18",
+            Self::Queue => "F19",
+            Self::Import => "F20",
+            Self::BookStats => "F21",
+            Self::Payouts => "F22",
+            Self::Teams => "F23",
+            Self::Campaigns => "F24",
         }
     }
 
@@ -69,6 +117,7 @@ impl ReadCommand {
 pub enum Query {
     Search(String),
     Read(ReadCommand),
+    BookStats { book_id: u64, days: crate::translator::Days },
 }
 
 impl Query {
@@ -81,6 +130,18 @@ impl Query {
                 return Err(Error::Invalid);
             }
             Ok(Self::Search(argument.to_owned()))
+        } else if command == ReadCommand::BookStats && !argument.is_empty() {
+            let mut fields = argument.split_ascii_whitespace();
+            let raw = fields.next().ok_or(Error::Invalid)?;
+            if raw.is_empty() || !raw.bytes().all(|b| b.is_ascii_digit()) {
+                return Err(Error::Invalid);
+            }
+            let book_id = raw.parse::<u64>().map_err(|_| Error::Invalid)?;
+            let days = crate::translator::Days::parse(fields.next().ok_or(Error::Invalid)?)?;
+            if !crate::safe_id(book_id) || fields.next().is_some() {
+                return Err(Error::Invalid);
+            }
+            Ok(Self::BookStats { book_id, days })
         } else if argument.is_empty() {
             Ok(Self::Read(command))
         } else {
@@ -92,6 +153,7 @@ impl Query {
         match self {
             Self::Search(_) => ReadCommand::Search,
             Self::Read(command) => *command,
+            Self::BookStats { .. } => ReadCommand::BookStats,
         }
     }
 }
@@ -211,6 +273,7 @@ pub enum Projection {
     Digest(Digest),
     /// Until the guest/linked support bridge exists, provide navigation only.
     Support,
+    Translator(crate::translator::Report),
     Unavailable(ReadCommand),
 }
 
@@ -222,6 +285,10 @@ impl Projection {
         query: &Query,
         now: u64,
     ) -> Result<String, Error> {
-        render::projection(self, site, viewer, query.command(), now)
+        match self {
+            Self::Translator(report) if viewer.bound() => report.render(site, query, now),
+            Self::Translator(_) => Err(Error::Denied),
+            reader => render::projection(reader, site, viewer, query.command(), now),
+        }
     }
 }

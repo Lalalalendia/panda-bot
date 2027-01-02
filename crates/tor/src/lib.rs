@@ -2,6 +2,8 @@
 pub mod notices;
 pub mod reader;
 mod site;
+pub mod translator;
+pub mod import_preview;
 pub use site::Site;
 
 use panda_core::{
