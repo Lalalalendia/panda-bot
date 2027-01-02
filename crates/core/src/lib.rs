@@ -1,4 +1,5 @@
 //! Shared runtime. A binary is permanently bound to one profile.
+pub mod commands;
 pub mod delivery;
 mod http_client;
 pub mod inbox;
@@ -11,8 +12,15 @@ pub use panda_contracts::{Environment, Profile, Scope};
 use std::ffi::OsString;
 use std::process::ExitCode;
 
+#[cfg(unix)]
+mod test_delivery;
+
 pub fn run(profile: Profile, mut args: impl Iterator<Item = OsString>) -> ExitCode {
-    if args.next().is_some_and(|s| s == "--check") && args.next().is_none() {
+    let command = args.next();
+    if args.next().is_some() {
+        return ExitCode::FAILURE;
+    }
+    if command.as_ref().is_some_and(|s| s == "--check") {
         println!(
             "panda-{} {} offline",
             profile.name(),
@@ -20,7 +28,11 @@ pub fn run(profile: Profile, mut args: impl Iterator<Item = OsString>) -> ExitCo
         );
         return ExitCode::SUCCESS;
     }
-    eprintln!("Offline build. Use --check for the local profile check.");
+    #[cfg(unix)]
+    if profile == Profile::Admin && command.is_some_and(|s| s == "--deliver-test-once") {
+        return test_delivery::run();
+    }
+    eprintln!("Production disabled. Use --check for the local profile check.");
     ExitCode::FAILURE
 }
 
@@ -30,7 +42,13 @@ mod tests {
 
     #[test]
     fn cannot_override_profile_or_start_live() {
-        for args in [vec![], vec!["--check", "--profile=admin"], vec!["--live"]] {
+        for args in [
+            vec![],
+            vec!["--check", "--profile=admin"],
+            vec!["--live"],
+            vec!["--deliver-test-once"],
+            vec!["--deliver-test-once", "--profile=admin"],
+        ] {
             assert_eq!(
                 run(Profile::Tor, args.into_iter().map(OsString::from)),
                 ExitCode::FAILURE
