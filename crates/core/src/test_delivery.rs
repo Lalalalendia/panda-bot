@@ -2,9 +2,10 @@
 //! No daemon, production activation, direct Telegram access or local queue.
 use crate::{
     delivery::{Endpoint, Failure, Receipt},
+    inbox::{self, PollError, Poller},
     tor_delivery::TorDelivery,
     tor_http::TorHttp,
-    tor_inbox::ServiceCredential,
+    tor_inbox::{ServiceCredential, TorInbox},
     worker_gateway::WorkerPoller,
     Environment, Profile, Scope,
 };
@@ -20,8 +21,12 @@ use std::{
 const MAX_ID: u64 = 9_007_199_254_740_991;
 
 struct Config {
-    endpoint: Endpoint,
+    connection: Connection,
     chat: NonZeroI64,
+}
+
+struct Connection {
+    endpoint: Endpoint,
     socket: PathBuf,
     origin: String,
     tor_key: ServiceCredential,
@@ -36,9 +41,44 @@ impl Config {
         if lookup("PANDA_TEST_DELIVERY_ENABLED").as_deref() != Some("1") {
             return None;
         }
-        let bot_id = NonZeroU64::new(lookup("PANDA_TEST_BOT_ID")?.parse().ok()?)?;
         let chat = NonZeroI64::new(lookup("PANDA_TEST_CHAT_ID")?.parse().ok()?)?;
-        if bot_id.get() > MAX_ID || chat.get() <= 0 || chat.get().unsigned_abs() > MAX_ID {
+        if chat.get() <= 0 || chat.get().unsigned_abs() > MAX_ID {
+            return None;
+        }
+        Some(Self {
+            connection: Connection::load(lookup, read)?,
+            chat,
+        })
+    }
+
+    fn execute(self) -> Result<Option<Receipt>, Failure> {
+        let (http, gateway) = self
+            .connection
+            .connect()
+            .map_err(|_| Failure::Unavailable)?;
+        let mut authority =
+            TorDelivery::new(self.connection.endpoint, self.connection.tor_key, http)?;
+        checked_cycle(&gateway, &mut authority, self.chat)
+    }
+}
+
+impl Connection {
+    fn for_poll(
+        lookup: impl Fn(&str) -> Option<String>,
+        read: impl Fn(&Path) -> Option<String>,
+    ) -> Option<Self> {
+        if lookup("PANDA_TEST_INBOX_ENABLED").as_deref() != Some("1") {
+            return None;
+        }
+        Self::load(lookup, read)
+    }
+
+    fn load(
+        lookup: impl Fn(&str) -> Option<String>,
+        read: impl Fn(&Path) -> Option<String>,
+    ) -> Option<Self> {
+        let bot_id = NonZeroU64::new(lookup("PANDA_TEST_BOT_ID")?.parse().ok()?)?;
+        if bot_id.get() > MAX_ID {
             return None;
         }
         let socket = PathBuf::from(lookup("PANDA_TEST_TOR_SOCKET")?);
@@ -67,7 +107,6 @@ impl Config {
                     environment: Environment::Test,
                 },
             },
-            chat,
             socket,
             origin,
             tor_key,
@@ -75,19 +114,56 @@ impl Config {
         })
     }
 
-    fn execute(self) -> Result<Option<Receipt>, Failure> {
+    fn connect(&self) -> Result<(TorHttp, WorkerPoller), PollError> {
         if !fs::metadata(&self.socket)
             .map(|m| m.file_type().is_socket())
             .unwrap_or(false)
         {
-            return Err(Failure::Unavailable);
+            return Err(PollError::Unavailable);
         }
-        let http = TorHttp::unix(&self.socket).map_err(|_| Failure::Unavailable)?;
-        let mut authority = TorDelivery::new(self.endpoint, self.tor_key, http)?;
-        let gateway = WorkerPoller::new(self.endpoint, &self.origin, &self.worker_key)
-            .map_err(|_| Failure::InvalidPayload)?;
-        checked_cycle(&gateway, &mut authority, self.chat)
+        let http = TorHttp::unix(&self.socket)?;
+        let gateway = WorkerPoller::new(self.endpoint, &self.origin, &self.worker_key)?;
+        Ok((http, gateway))
     }
+}
+
+/// CORE-008. Only TOR commits the cursor. No filtering, dispatch or sending.
+pub(crate) fn poll_cycle(
+    gateway: &mut WorkerPoller,
+    endpoint: Endpoint,
+    key: ServiceCredential,
+    http: TorHttp,
+) -> Result<usize, PollError> {
+    if endpoint.scope.profile != Profile::Admin
+        || endpoint.scope.environment != Environment::Test
+        || gateway.endpoint() != endpoint
+    {
+        return Err(PollError::Conflict);
+    }
+    let mut inbox = TorInbox::new(endpoint, key, http)?;
+    inbox::poll(&mut inbox, gateway)
+}
+
+fn poll_report(result: Result<usize, PollError>) -> (&'static str, u8) {
+    match result {
+        Ok(0) => ("test inbox empty", 2),
+        Ok(_) => ("test inbox batch committed by TOR", 0),
+        Err(PollError::WebhookActive) => ("test webhook active; polling refused", 1),
+        Err(_) => ("test poll unconfirmed; inspect TOR cursor", 1),
+    }
+}
+
+pub(crate) fn run_poll() -> ExitCode {
+    let Some(config) = Connection::for_poll(|name| env::var(name).ok(), read_key) else {
+        eprintln!("Admin test inbox disabled or invalid configuration");
+        return ExitCode::FAILURE;
+    };
+    let result = config.connect().and_then(|(http, mut gateway)| {
+        poll_cycle(&mut gateway, config.endpoint, config.tor_key, http)
+    });
+    let (message, code) = poll_report(result);
+    println!("panda-admin: {message}");
+    ExitCode::from(code)
 }
 
 /// Read only small private regular files from the explicitly provisioned

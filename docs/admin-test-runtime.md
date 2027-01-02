@@ -40,3 +40,28 @@ file permissions and bounds, outcome mapping, verified getMe and zero
 claim after identity mismatch. Existing mock tests cover the complete
 single delivery and uncertainty. Actual TOR PostgreSQL, isolated Worker,
 recipient consent and a real end-to-end acceptance remain separate gates.
+
+## PANDA-RUNTIME-01 / PANDA-QUEUE-01 · CORE-008 · F56 intake
+
+On Unix, `panda-admin --poll-test-once` requires exactly
+`PANDA_TEST_INBOX_ENABLED=1` and the same isolated bot ID, TOR socket,
+Worker origin and credential file layout described above. Delivery and
+intake have independent switches. Neither enables the other. Use an
+isolated test bot. Telegram polling covers the entire bot inbox, so
+PANDA_TEST_CHAT_ID applies only to delivery. Do not share the poller
+with another consumer. Ensure TOR inbox routes and scoped credentials
+are provisioned before running.
+
+One invocation claims a TOR cursor, verifies Worker identity and absence
+of a webhook, polls once (up to 50 updates, Telegram timeout 25 seconds)
+and submits the batch, including an empty batch, to the
+[private inbox API](tor-inbox-http.md). No webhook deletion or message send.
+TOR validates the envelope and the downstream consumer checks the actual
+private sender and challenge. Intake alone never binds an account.
+
+Exit 0 means TOR confirmed a nonempty batch with the expected generation
+and offset. Exit 2 means a confirmed empty poll. Exit 1 means disabled,
+invalid or unconfirmed. On failure check the TOR lease and cursor before
+a new invocation. Never force an offset or replay a batch from memory.
+A subsequent poll uses TOR's committed offset to acknowledge prior updates
+to Telegram. No real account or service is exercised by the mock tests.

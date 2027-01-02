@@ -27,9 +27,9 @@ fn fixture_key(path: &Path) -> Option<String> {
 fn explicit_test_opt_in_and_fixed_scope() {
     let config = Config::load(settings, fixture_key);
     assert!(config.is_some_and(|config| {
-        config.endpoint.scope.profile == Profile::Admin
-            && config.endpoint.scope.environment == Environment::Test
-            && config.endpoint.bot_id.get() == 123
+        config.connection.endpoint.scope.profile == Profile::Admin
+            && config.connection.endpoint.scope.environment == Environment::Test
+            && config.connection.endpoint.bot_id.get() == 123
             && config.chat.get() == 456
     }));
     let reads = std::cell::Cell::new(0);
@@ -138,4 +138,33 @@ fn reads_only_bounded_private_regular_credentials() -> std::io::Result<()> {
     assert!(read_key(&path).is_none());
     fs::remove_dir_all(dir)?;
     Ok(())
+}
+
+#[test]
+fn polling_and_delivery_require_independent_switches() {
+    let reads = std::cell::Cell::new(0);
+    let disabled = Connection::for_poll(settings, |_| {
+        reads.set(reads.get() + 1);
+        None
+    });
+    assert!(disabled.is_none());
+    assert_eq!(reads.get(), 0);
+    let intake = |name: &str| match name {
+        "PANDA_TEST_INBOX_ENABLED" => Some("1".to_owned()),
+        "PANDA_TEST_DELIVERY_ENABLED" | "PANDA_TEST_CHAT_ID" => None,
+        _ => settings(name),
+    };
+    assert!(Config::load(intake, fixture_key).is_none());
+    assert!(Connection::for_poll(intake, fixture_key).is_some_and(|c| {
+        c.endpoint.scope.profile == Profile::Admin
+            && c.endpoint.scope.environment == Environment::Test
+    }));
+}
+
+#[test]
+fn poll_success_requires_nonempty_commit() {
+    assert_eq!(poll_report(Ok(1)).1, 0);
+    assert_eq!(poll_report(Ok(0)).1, 2);
+    assert_eq!(poll_report(Err(PollError::Protocol)).1, 1);
+    assert_eq!(poll_report(Err(PollError::WebhookActive)).1, 1);
 }
