@@ -1,8 +1,11 @@
 //! CORE-007. Minimal operational logs; canonical audit remains in TOR.
 pub mod retention;
 
-use crate::{Environment, Profile, Scope};
+use crate::{Environment, Scope};
+#[cfg(unix)]
+use crate::Profile;
 use std::io::{self, Write};
+#[cfg(unix)]
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Clone, Copy)]
@@ -62,6 +65,7 @@ pub fn write_local(
 
 /// Emit to the isolated service's stderr; an uncertain log write must never
 /// cause the caller to repeat a Telegram handoff or change its exit status.
+#[cfg(unix)]
 pub(crate) fn emit_admin_test(event: Event) -> io::Result<()> {
     let at = SystemTime::now().duration_since(UNIX_EPOCH)
         .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?.as_secs();

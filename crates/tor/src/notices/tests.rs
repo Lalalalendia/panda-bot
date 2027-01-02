@@ -177,3 +177,5 @@ fn invalid_offer_and_chapter_id_fail_without_staging() {
 }
 
 mod translator;
+
+mod security;

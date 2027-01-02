@@ -199,6 +199,9 @@ pub fn prepare(
     if checked < started || !fresh(grant.observed_at, grant.expires_at, checked) {
         return Err(Error::Stale);
     }
+    if matches!(&grant.notice, Notice::Security(alert) if alert.occurred_at > grant.observed_at) {
+        return Err(Error::Stale);
+    }
     let feature = grant.notice.feature();
     let text = grant.notice.render(site, checked)?;
     validate_text(&text).map_err(|_| Error::Invalid)?;

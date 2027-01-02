@@ -127,3 +127,24 @@ fn plaintext_is_bounded_without_truncating_or_interpreting_markup() {
     assert!(validate_text("bad\rline").is_err());
     assert!(validate_text("line\nline").is_ok());
 }
+
+#[test]
+fn shared_login_command_is_exact_and_never_public_or_cross_profile() {
+    assert!(!Profile::Tor.owns("F57"));
+    assert!(panda_contracts::shared_feature("F57"));
+    let login = COMMANDS.iter().find(|c| c.name == "login" && c.profile == Profile::Tor);
+    assert!(login.is_some_and(Command::registered));
+    if let Some(login) = login {
+        let wrong = Command { profile: Profile::Admin, ..*login };
+        assert!(!wrong.registered());
+        let wrong = Command { group: true, ..*login };
+        assert!(!wrong.registered());
+        let wrong = Command { feature: "F59", ..*login };
+        assert!(!wrong.registered());
+    }
+    assert!(resolve(Profile::Tor, Chat::Private, BOT, "/login", |_| true).is_ok());
+    assert!(resolve(Profile::Tor, Chat::Group, BOT, "/login", |_| true).is_err());
+    assert!(resolve(Profile::Tor, Chat::Private, BOT, "/login extra", |_| true).is_err());
+    assert!(resolve(Profile::Tor, Chat::Private, BOT, "/login", |_| false).is_err());
+    assert!(resolve(Profile::Admin, Chat::Private, BOT, "/login", |_| true).is_err());
+}

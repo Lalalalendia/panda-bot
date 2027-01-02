@@ -267,7 +267,7 @@ pub enum Invocation<'a> {
 }
 
 fn visible(command: &Command, profile: Profile, chat: Chat) -> bool {
-    command.profile == profile && (chat == Chat::Private || command.group)
+    command.registered() && command.profile == profile && (chat == Chat::Private || command.group)
 }
 
 fn valid_name(name: &str) -> bool {
