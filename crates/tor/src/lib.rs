@@ -59,10 +59,7 @@ pub struct Snapshot {
 
 pub enum ResponseKind {
     Menu(Vec<ReadCommand>),
-    Answer {
-        query: Query,
-        evidence: NonZeroU64,
-    },
+    Answer { query: Query, evidence: NonZeroU64 },
 }
 
 pub struct Response {
@@ -139,9 +136,15 @@ pub fn handle(
     if grant.expires_at <= now() {
         return Err(Error::Stale);
     }
-    let invocation = resolve(Profile::Tor, Chat::Private, bot_name, &input.text, |command| {
-        ReadCommand::from_name(command.name).is_some_and(|id| grant.commands.contains(&id))
-    })
+    let invocation = resolve(
+        Profile::Tor,
+        Chat::Private,
+        bot_name,
+        &input.text,
+        |command| {
+            ReadCommand::from_name(command.name).is_some_and(|id| grant.commands.contains(&id))
+        },
+    )
     .map_err(|_| Error::Denied)?;
     let mut expires = grant.expires_at.min(input.date.saturating_add(MAX_AGE));
     let (kind, text) = match invocation {
@@ -169,7 +172,9 @@ pub fn handle(
                 return Err(Error::Stale);
             }
             expires = expires.min(data.expires_at);
-            let text = data.projection.render(site, context.viewer, &query, checked)?;
+            let text = data
+                .projection
+                .render(site, context.viewer, &query, checked)?;
             (
                 ResponseKind::Answer {
                     query,

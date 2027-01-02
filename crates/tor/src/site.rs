@@ -8,9 +8,10 @@ impl Site {
         let host = value.strip_prefix("https://").ok_or(Error::Invalid)?;
         if host.len() > 253
             || !host.contains('.')
-            || host.rsplit('.').next().is_none_or(|last| {
-                last.bytes().all(|byte| byte.is_ascii_digit())
-            })
+            || host
+                .rsplit('.')
+                .next()
+                .is_none_or(|last| last.bytes().all(|byte| byte.is_ascii_digit()))
             || !host.split('.').all(|label| {
                 (1..=63).contains(&label.len())
                     && label.as_bytes()[0].is_ascii_alphanumeric()
@@ -93,8 +94,7 @@ pub(crate) fn label(value: &str) -> Result<&str, Error> {
         || value.len() > 640
         || value.encode_utf16().count() > 160
         || value.chars().any(|c| {
-            c.is_control()
-                || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+            c.is_control() || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
         })
         || value.contains("://")
     {

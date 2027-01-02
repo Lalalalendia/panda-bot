@@ -100,4 +100,14 @@ class Rules(unittest.TestCase):
         self.assert_rejected(19, "crates/core/tests/live.rs", 'env::var("PROD_' + 'TOKEN")')
 
     def test_20_missing_tests(self):
-        self.assert_rejected(20, "crates/tor/src/main.rs", "fn main() {}")
+        # The contract is per crate, not per binary entry point. Remove test
+        # attributes across every TOR source; new test modules must not
+        # accidentally turn this negative control into a valid repository.
+        import re
+        files = {
+            path: re.sub(r"(?m)^\s*#\[\s*(?:tokio::)?test\s*\]", "", text)
+            if path.startswith("crates/tor/") and path.endswith(".rs")
+            else text
+            for path, text in BASE.items()
+        }
+        self.assertIn((20, "crates/tor/Cargo.toml"), set(inspect(files)))

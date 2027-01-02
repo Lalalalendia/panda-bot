@@ -85,7 +85,14 @@ impl Tor {
     }
 
     fn run(&mut self, text: &str) -> Result<(), Error> {
-        handle(endpoint(), "TestTorBot", &update(text), &site()?, self, || 110)
+        handle(
+            endpoint(),
+            "TestTorBot",
+            &update(text),
+            &site()?,
+            self,
+            || 110,
+        )
     }
 
     fn answer(&self) -> Result<&str, Error> {
@@ -159,16 +166,24 @@ fn search() -> Tor {
 
 #[test]
 fn commands_are_a_read_only_subset_of_the_shared_registry() {
-    for command in COMMANDS.iter().filter(|command| command.profile == Profile::Tor) {
+    for command in COMMANDS
+        .iter()
+        .filter(|command| command.profile == Profile::Tor)
+    {
         if let Some(id) = ReadCommand::from_name(command.name) {
             assert_eq!(id.feature(), command.feature);
             assert!(Profile::Tor.owns(id.feature()));
-            assert_eq!(id.public(), command.access == panda_core::commands::Access::Public);
+            assert_eq!(
+                id.public(),
+                command.access == panda_core::commands::Access::Public
+            );
         }
     }
     assert_eq!(
-        COMMANDS.iter().filter(|c| c.profile == Profile::Tor
-            && ReadCommand::from_name(c.name).is_some()).count(),
+        COMMANDS
+            .iter()
+            .filter(|c| c.profile == Profile::Tor && ReadCommand::from_name(c.name).is_some())
+            .count(),
         ReadCommand::ALL.len()
     );
 }
@@ -176,7 +191,10 @@ fn commands_are_a_read_only_subset_of_the_shared_registry() {
 #[test]
 fn guest_menu_and_search_do_not_require_binding() -> Result<(), Error> {
     let mut tor = search();
-    tor.allowed = ReadCommand::ALL.into_iter().filter(|c| c.public()).collect();
+    tor.allowed = ReadCommand::ALL
+        .into_iter()
+        .filter(|c| c.public())
+        .collect();
     tor.run("/help")?;
     assert!(tor.answer()?.contains("/search"));
     assert!(tor.answer()?.contains("/collections"));
@@ -250,7 +268,11 @@ fn catalog_and_collection_outputs_preserve_authoritative_counts() -> Result<(), 
         ReadCommand::New,
         Projection::Books {
             basis: BookBasis::New,
-            page: Page { rows: vec![], total: Count::Exact(0), more: false },
+            page: Page {
+                rows: vec![],
+                total: Count::Exact(0),
+                more: false,
+            },
         },
     );
     tor.run("/new")?;
@@ -293,7 +315,10 @@ fn recommendations_never_substitute_public_ranking() -> Result<(), Error> {
     let mut tor = Tor::new(
         bound(),
         ReadCommand::Recommendations,
-        Projection::Books { basis: BookBasis::New, page: page(book(11)) },
+        Projection::Books {
+            basis: BookBasis::New,
+            page: page(book(11)),
+        },
     );
     assert_eq!(tor.run("/recommendations"), Err(Error::Mismatch));
     let mut tor = Tor::new(
@@ -334,7 +359,9 @@ fn digest_is_preview_and_support_is_navigation_only() -> Result<(), Error> {
     assert!(tor.answer()?.contains("Новые главы: 3"));
     let mut tor = Tor::new(Viewer::Guest, ReadCommand::Support, Projection::Support);
     tor.run("/support")?;
-    assert!(tor.answer()?.contains("Обращения и ответы доступны на сайте"));
+    assert!(tor
+        .answer()?
+        .contains("Обращения и ответы доступны на сайте"));
     assert!(tor.answer()?.contains("/support"));
     Ok(())
 }
@@ -355,8 +382,14 @@ fn rejects_stale_mismatched_and_revoked_contexts() -> Result<(), Error> {
     let mut tor = search();
     let clock = Cell::new(100);
     assert_eq!(
-        handle(endpoint(), "TestTorBot", &update("/search Книга"), &site()?, &mut tor,
-               || clock.replace(clock.get() + 30)),
+        handle(
+            endpoint(),
+            "TestTorBot",
+            &update("/search Книга"),
+            &site()?,
+            &mut tor,
+            || clock.replace(clock.get() + 30)
+        ),
         Err(Error::Stale)
     );
     assert!(tor.staged.is_none());
@@ -373,12 +406,27 @@ fn groups_forwarded_events_and_wrong_profiles_fail_before_access() -> Result<(),
         ("\"date\":100", "\"forward_origin\":{},\"date\":100"),
     ] {
         let mut event = update("/search Книга");
-        event.payload = String::from_utf8_lossy(&event.payload).replace(before, after).into_bytes();
-        assert_eq!(handle(endpoint(), "TestTorBot", &event, &site()?, &mut tor, || 110), Err(Error::Denied));
+        event.payload = String::from_utf8_lossy(&event.payload)
+            .replace(before, after)
+            .into_bytes();
+        assert_eq!(
+            handle(endpoint(), "TestTorBot", &event, &site()?, &mut tor, || 110),
+            Err(Error::Denied)
+        );
     }
     let mut other = endpoint();
     other.scope.profile = Profile::Admin;
-    assert_eq!(handle(other, "TestTorBot", &update("/search Книга"), &site()?, &mut tor, || 110), Err(Error::Denied));
+    assert_eq!(
+        handle(
+            other,
+            "TestTorBot",
+            &update("/search Книга"),
+            &site()?,
+            &mut tor,
+            || 110
+        ),
+        Err(Error::Denied)
+    );
     assert_eq!(tor.grants, 0);
     Ok(())
 }
@@ -386,24 +434,37 @@ fn groups_forwarded_events_and_wrong_profiles_fail_before_access() -> Result<(),
 #[test]
 fn inconsistent_pages_and_noncanonical_text_are_rejected() -> Result<(), Error> {
     for origin in [
-        "http://tor.example", "https://tor.example/path", "https://tor.example@other.example",
-        "https://tor.example?key=1", "https://127.0.0.1", "https://tor.example:8080",
+        "http://tor.example",
+        "https://tor.example/path",
+        "https://tor.example@other.example",
+        "https://tor.example?key=1",
+        "https://127.0.0.1",
+        "https://tor.example:8080",
     ] {
         assert!(Site::from_config(origin).is_err());
     }
     let mut tor = Tor::new(
-        Viewer::Guest, ReadCommand::Search,
+        Viewer::Guest,
+        ReadCommand::Search,
         Projection::Books {
             basis: BookBasis::Search,
-            page: Page { rows: vec![book(11), book(11)], total: Count::Exact(2), more: false },
+            page: Page {
+                rows: vec![book(11), book(11)],
+                total: Count::Exact(2),
+                more: false,
+            },
         },
     );
     assert_eq!(tor.run("/search Книга"), Err(Error::Mismatch));
     let mut invalid = book(11);
     invalid.title = "Книга\nhttps://else.example".to_owned();
     let mut tor = Tor::new(
-        Viewer::Guest, ReadCommand::Search,
-        Projection::Books { basis: BookBasis::Search, page: page(invalid) },
+        Viewer::Guest,
+        ReadCommand::Search,
+        Projection::Books {
+            basis: BookBasis::Search,
+            page: page(invalid),
+        },
     );
     assert_eq!(tor.run("/search Книга"), Err(Error::Invalid));
     assert!(tor.staged.is_none());

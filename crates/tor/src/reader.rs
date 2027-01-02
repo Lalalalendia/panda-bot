@@ -201,7 +201,10 @@ pub struct Digest {
 }
 
 pub enum Projection {
-    Books { basis: BookBasis, page: Page<Book> },
+    Books {
+        basis: BookBasis,
+        page: Page<Book>,
+    },
     Collections(Page<Collection>),
     Library(Page<LibraryEntry>),
     Continue(Option<Position>),

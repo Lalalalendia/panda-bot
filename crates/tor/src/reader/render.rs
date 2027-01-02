@@ -97,10 +97,19 @@ fn collections(site: &Site, page: Page<Collection>) -> Result<String, Error> {
             if !row.public_basic {
                 return Err(Error::Denied);
             }
-            Ok(format!("{}\n{}", label(&row.title)?, site.collection(row.id)?))
+            Ok(format!(
+                "{}\n{}",
+                label(&row.title)?,
+                site.collection(row.id)?
+            ))
         })
         .collect::<Result<Vec<_>, Error>>()?;
-    Ok(list("Публичные подборки", info, rows, site.home().to_owned()))
+    Ok(list(
+        "Публичные подборки",
+        info,
+        rows,
+        site.home().to_owned(),
+    ))
 }
 
 fn library(site: &Site, page: Page<LibraryEntry>) -> Result<String, Error> {
@@ -137,7 +146,10 @@ fn library(site: &Site, page: Page<LibraryEntry>) -> Result<String, Error> {
 
 fn position(site: &Site, value: Option<Position>) -> Result<String, Error> {
     let Some(value) = value else {
-        return Ok(format!("Нет доступной сохранённой позиции.\n{}", site.library()));
+        return Ok(format!(
+            "Нет доступной сохранённой позиции.\n{}",
+            site.library()
+        ));
     };
     let title = label(&value.title)?;
     let chapter = value.chapter.as_deref().map(label).transpose()?;
@@ -151,7 +163,9 @@ fn position(site: &Site, value: Option<Position>) -> Result<String, Error> {
         || "Точная позиция не указана TOR".to_owned(),
         |value| value.to_owned(),
     );
-    Ok(format!("Продолжить чтение\n{title}\n{detail}\n{destination}"))
+    Ok(format!(
+        "Продолжить чтение\n{title}\n{detail}\n{destination}"
+    ))
 }
 
 fn digest(site: &Site, viewer: Viewer, digest: Digest, now: u64) -> Result<String, Error> {
@@ -198,7 +212,10 @@ pub(super) fn projection(
     match (command, value) {
         (id, Projection::Unavailable(actual)) if id == actual => Err(Error::Unavailable),
         (
-            ReadCommand::Search | ReadCommand::New | ReadCommand::Popular | ReadCommand::Recommendations,
+            ReadCommand::Search
+            | ReadCommand::New
+            | ReadCommand::Popular
+            | ReadCommand::Recommendations,
             Projection::Books { basis, page },
         ) => books(site, viewer, command, basis, page),
         (ReadCommand::Collections, Projection::Collections(page)) => collections(site, page),

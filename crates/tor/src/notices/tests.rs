@@ -5,7 +5,10 @@ use panda_core::{Environment, Profile, Scope};
 fn intent() -> IntentRef {
     IntentRef {
         endpoint: Endpoint {
-            scope: Scope { profile: Profile::Tor, environment: Environment::Test },
+            scope: Scope {
+                profile: Profile::Tor,
+                environment: Environment::Test,
+            },
             bot_id: NonZeroU64::MIN,
         },
         id: NonZeroU64::MIN,
@@ -23,7 +26,10 @@ fn book() -> Book {
 }
 
 fn chapter() -> Chapter {
-    Chapter { id: 12, title: "Глава".to_owned() }
+    Chapter {
+        id: 12,
+        title: "Глава".to_owned(),
+    }
 }
 
 struct Tor {
@@ -57,7 +63,12 @@ impl Tor {
     }
 
     fn run(&mut self) -> Result<(), Error> {
-        prepare(intent(), &Site::from_config("https://tor.example")?, self, || 110)
+        prepare(
+            intent(),
+            &Site::from_config("https://tor.example")?,
+            self,
+            || 110,
+        )
     }
 }
 
@@ -79,12 +90,42 @@ impl Authority for Tor {
 #[test]
 fn every_reader_notice_uses_existing_intent_and_canonical_navigation() -> Result<(), Error> {
     let cases = [
-        (Notice::FirstChapter { book: book(), chapter: chapter(), paid: true }, "F01", "/reader/12"),
+        (
+            Notice::FirstChapter {
+                book: book(),
+                chapter: chapter(),
+                paid: true,
+            },
+            "F01",
+            "/reader/12",
+        ),
         (Notice::FirstBook { book: book() }, "F02", "/books/11"),
-        (Notice::OpenedFree { book: book(), chapter: chapter() }, "F03", "/reader/12"),
-        (Notice::Comment { reason: CommentReason::Both, target: CommentTarget::Book(11) }, "F06", "/books/11/comments"),
+        (
+            Notice::OpenedFree {
+                book: book(),
+                chapter: chapter(),
+            },
+            "F03",
+            "/reader/12",
+        ),
+        (
+            Notice::Comment {
+                reason: CommentReason::Both,
+                target: CommentTarget::Book(11),
+            },
+            "F06",
+            "/books/11/comments",
+        ),
         (Notice::Mail, "F07", "/mail"),
-        (Notice::VolumeOffer { book: book(), percent: 15, minimum_chapters: 10 }, "F08", "/books/11"),
+        (
+            Notice::VolumeOffer {
+                book: book(),
+                percent: 15,
+                minimum_chapters: 10,
+            },
+            "F08",
+            "/books/11",
+        ),
         (Notice::SupportReply, "F12", "/support"),
     ];
     for (notice, code, path) in cases {
@@ -118,11 +159,18 @@ fn notices_refuse_digest_mode_stale_grants_and_revoked_delivery() -> Result<(), 
 
 #[test]
 fn invalid_offer_and_chapter_id_fail_without_staging() {
-    let mut tor = Tor::new(Notice::VolumeOffer { book: book(), percent: 101, minimum_chapters: 10 });
+    let mut tor = Tor::new(Notice::VolumeOffer {
+        book: book(),
+        percent: 101,
+        minimum_chapters: 10,
+    });
     assert_eq!(tor.run(), Err(Error::Mismatch));
     let mut tor = Tor::new(Notice::OpenedFree {
         book: book(),
-        chapter: Chapter { id: 0, title: "Глава".to_owned() },
+        chapter: Chapter {
+            id: 0,
+            title: "Глава".to_owned(),
+        },
     });
     assert_eq!(tor.run(), Err(Error::Invalid));
     assert!(tor.staged.is_none());

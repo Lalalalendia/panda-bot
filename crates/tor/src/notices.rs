@@ -1,7 +1,7 @@
 //! F01–F03, F06–F08, F12. Presentation of existing authorized TOR intents.
 //! No fanout, event generation, local subscriptions, pricing or network send.
-use crate::{fresh, safe_id, site::label, valid_endpoint, Error, Site};
 use crate::reader::Book;
+use crate::{fresh, safe_id, site::label, valid_endpoint, Error, Site};
 use panda_core::{commands::validate_text, delivery::Endpoint};
 use std::num::NonZeroU64;
 
@@ -38,16 +38,32 @@ pub enum CommentTarget {
 
 pub enum Notice {
     /// Canonical first release only; no edit or republication.
-    FirstChapter { book: Book, chapter: Chapter, paid: bool },
+    FirstChapter {
+        book: Book,
+        chapter: Chapter,
+        paid: bool,
+    },
     /// Canonical first public activation, not creation or first chapter.
-    FirstBook { book: Book },
+    FirstBook {
+        book: Book,
+    },
     /// Committed PAID -> FREE receipt with the exact current edition.
-    OpenedFree { book: Book, chapter: Chapter },
-    Comment { reason: CommentReason, target: CommentTarget },
+    OpenedFree {
+        book: Book,
+        chapter: Chapter,
+    },
+    Comment {
+        reason: CommentReason,
+        target: CommentTarget,
+    },
     /// No message body or attachment; preview opt-in is a separate slice.
     Mail,
     /// Currently eligible canonical volume offer. No local price math.
-    VolumeOffer { book: Book, percent: u8, minimum_chapters: u32 },
+    VolumeOffer {
+        book: Book,
+        percent: u8,
+        minimum_chapters: u32,
+    },
     SupportReply,
 }
 
