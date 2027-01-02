@@ -52,7 +52,10 @@ impl Config {
     }
 
     fn execute(self) -> Result<Option<Receipt>, Failure> {
-        let (http, gateway) = self.connection.connect().map_err(|_| Failure::Unavailable)?;
+        let (http, gateway) = self
+            .connection
+            .connect()
+            .map_err(|_| Failure::Unavailable)?;
         let mut authority =
             TorDelivery::new(self.connection.endpoint, self.connection.tor_key, http)?;
         checked_cycle(&gateway, &mut authority, self.chat)
