@@ -21,3 +21,52 @@ menu display, foreign mention, Unicode and literal text. No external
 dependencies. Remaining: real TOR authority/DTOs, callbacks, pagination,
 safe links, full command coverage, runtime and live UX. No production
 activation, no new privileges and no endpoint for admin mutations.
+
+## PANDA-ADMIN-01 · F25–F46 · private summaries
+
+The Admin binary checks registry coverage at startup. The Admin library
+accepts one authenticated inbox update via `panda_admin::handle`. Bind
+the endpoint and bot name from trusted configuration. The caller must
+verify inbox provenance before parsing. Never use raw webhook input.
+Only original private human messages are supported. The provisional
+maximum command age is five minutes. Pass a trusted Unix clock.
+
+| Command | Feature | Summary |
+| --- | --- | --- |
+| /moderation | F25 | Модерация |
+| /reports | F26 | Жалобы |
+| /support | F27 | Обращения |
+| /turnover | F28 | Оборот и комиссии |
+| /payouts | F29 | Заявки на выплаты |
+| /registrations | F30 | Регистрации |
+| /activity | F31 | Активность |
+| /overdue | F32 | Просроченные обращения |
+| /anomalies | F33 | Аномалии |
+| /security | F34 | Безопасность |
+| /bans | F35 | Fail2ban |
+| /vps | F36 | Состояние VPS |
+| /github | F37 | GitHub |
+| /ci | F38 | CI/CD |
+| /deployments | F39 | Развёртывания |
+| /backups | F40 | Резервные копии |
+| /errors | F41 | Ошибки сайта |
+| /latency | F42 | Время ответа |
+| /seo | F43 | SEO |
+| /queues | F44 | Фоновые задачи |
+| /dependencies | F45 | Зависимости и уязвимости |
+| /certificates | F46 | Сроки сертификатов |
+
+TOR owns the exact allowed feature set. Grant access per request, including
+menu refresh. Read the matching numeric report with the same endpoint,
+actor, update ID, binding revision and policy revision. TOR must aggregate
+only permitted categories, including partial F32 and F33 access. Omit
+unauthorized or missing values (None), never fill them with zeros. PC
+figures use whole PC only. The adapter must reject unrepresentable
+amounts. Window zero denotes a point-in-time snapshot.
+
+The stage adapter must recheck the complete context, current rights,
+consent, data freshness and deadline atomically. Deduplicate by scoped
+update ID. Recheck at delivery. No arbitrary text fields, no sender or
+direct business actions here. The production TOR adapter, live routing
+and notification subscriptions are still pending. No new HTTP routes,
+credentials or dependencies. The fixtures are local only.
