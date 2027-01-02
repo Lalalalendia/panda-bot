@@ -189,6 +189,26 @@ pub struct Page<T> {
     pub more: bool,
 }
 
+impl<T> Page<T> {
+    pub(crate) fn info(&self) -> Result<String, Error> {
+    let len = self.rows.len() as u64;
+    if self.rows.len() > 6 || (len == 0 && self.more) {
+        return Err(Error::Mismatch);
+    }
+    let count = match self.total {
+        Count::Exact(n) if n >= len && (n > len) == self.more => format!("Всего: {n}"),
+        Count::Approximate(n) if n >= len => format!("Примерно: {n}"),
+        Count::Unknown => "Общее количество неизвестно".to_owned(),
+        _ => return Err(Error::Mismatch),
+    };
+    Ok(if self.more {
+        format!("{count} · показана первая часть")
+    } else {
+        count
+    })
+}
+}
+
 pub struct Collection {
     pub id: u64,
     pub title: String,

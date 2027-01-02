@@ -3,7 +3,7 @@
 use crate::Profile;
 
 mod private;
-pub use private::{private_message, PrivateMessage};
+pub use private::{private_document, private_message, PrivateDocument, PrivateMessage};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Chat {

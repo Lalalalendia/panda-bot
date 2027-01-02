@@ -1,12 +1,13 @@
 //! PANDA-TOR-02: actor-scoped authoritative translator projections.
 //! No local ledger, analytics, scheduler or account/ownership decisions.
 use crate::{
-    reader::{Count, Query, ReadCommand},
+    reader::{Query, ReadCommand},
     safe_id, site::label, Error, Site,
 };
 use std::num::NonZeroU64;
 
 pub mod finance;
+pub mod notices;
 pub mod operations;
 pub mod statistics;
 mod render;
@@ -120,28 +121,7 @@ impl BookRef {
     }
 }
 
-/// A bounded page already filtered and ordered by live TOR permissions.
-pub struct Page<T> {
-    pub rows: Vec<T>,
-    pub total: Count,
-    pub more: bool,
-}
-
-impl<T> Page<T> {
-    fn info(&self) -> Result<String, Error> {
-        let n = self.rows.len() as u64;
-        if n > 6 || (n == 0 && self.more) {
-            return Err(Error::Mismatch);
-        }
-        let count = match self.total {
-            Count::Exact(total) if total >= n && (total > n) == self.more => format!("Всего: {total}"),
-            Count::Approximate(total) if total >= n => format!("Примерно: {total}"),
-            Count::Unknown => "Общее количество неизвестно".to_owned(),
-            _ => return Err(Error::Mismatch),
-        };
-        Ok(if self.more { format!("{count} · первая часть") } else { count })
-    }
-}
+pub use crate::reader::Page;
 
 pub enum Report {
     Sales(finance::Sales),

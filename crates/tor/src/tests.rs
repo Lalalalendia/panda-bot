@@ -470,3 +470,5 @@ fn inconsistent_pages_and_noncanonical_text_are_rejected() -> Result<(), Error> 
     assert!(tor.staged.is_none());
     Ok(())
 }
+
+mod translator;

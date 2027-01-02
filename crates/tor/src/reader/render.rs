@@ -2,26 +2,6 @@ use super::*;
 use crate::{safe_id, site::label};
 use std::collections::BTreeSet;
 
-const PAGE_LIMIT: usize = 6;
-
-fn page_info<T>(page: &Page<T>) -> Result<String, Error> {
-    let len = page.rows.len() as u64;
-    if page.rows.len() > PAGE_LIMIT || (len == 0 && page.more) {
-        return Err(Error::Mismatch);
-    }
-    let count = match page.total {
-        Count::Exact(n) if n >= len && (n > len) == page.more => format!("Всего: {n}"),
-        Count::Approximate(n) if n >= len => format!("Примерно: {n}"),
-        Count::Unknown => "Общее количество неизвестно".to_owned(),
-        _ => return Err(Error::Mismatch),
-    };
-    Ok(if page.more {
-        format!("{count} · показана первая часть")
-    } else {
-        count
-    })
-}
-
 fn unique(mut ids: impl Iterator<Item = u64>) -> Result<(), Error> {
     let mut seen = BTreeSet::new();
     if ids.all(|id| safe_id(id) && seen.insert(id)) {
@@ -65,7 +45,7 @@ fn books(
         }
         _ => return Err(Error::Mismatch),
     };
-    let info = page_info(&page)?;
+    let info = page.info()?;
     unique(page.rows.iter().map(|book| book.id))?;
     let rows = page
         .rows
@@ -88,7 +68,7 @@ fn books(
 }
 
 fn collections(site: &Site, page: Page<Collection>) -> Result<String, Error> {
-    let info = page_info(&page)?;
+    let info = page.info()?;
     unique(page.rows.iter().map(|row| row.id))?;
     let rows = page
         .rows
@@ -113,7 +93,7 @@ fn collections(site: &Site, page: Page<Collection>) -> Result<String, Error> {
 }
 
 fn library(site: &Site, page: Page<LibraryEntry>) -> Result<String, Error> {
-    let info = page_info(&page)?;
+    let info = page.info()?;
     // One row per book in the first-page projection; category selection and
     // canonical overlap resolution belong to TOR.
     unique(page.rows.iter().map(|row| row.book_id))?;
@@ -177,7 +157,7 @@ fn digest(site: &Site, viewer: Viewer, digest: Digest, now: u64) -> Result<Strin
         Cadence::Weekly => "Предпросмотр еженедельной сводки библиотеки",
     };
     let page = digest.updates;
-    let info = page_info(&page)?;
+    let info = page.info()?;
     unique(page.rows.iter().map(|row| row.book.id))?;
     let rows = page
         .rows
