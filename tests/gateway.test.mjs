@@ -20,7 +20,7 @@ function call(method, body, send = unreachable, settings = {}) {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      authorization: "Bearer " + env.GATEWAY_KEY, ...headers,
+      authorization: "Bearer " + env.GATEWAY_KEY, "x-panda-bot": env.BOT_ID, ...headers,
     },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
@@ -166,4 +166,18 @@ test("replay until offset advances, including loss of a successful poll response
     const res = await call("getUpdates", { ...poll, offset }, bot);
     assert.deepEqual((await res.json()).result.map(item => item.update_id), expected);
   }
+});
+
+test("sendMessage requires the exact configured bot before forwarding", async () => {
+  let calls = 0;
+  for (const id of [null, "10002", "010001", "10001, 10002"]) {
+    const headers = { authorization: "Bearer " + env.GATEWAY_KEY, "content-type": "application/json" };
+    if (id !== null) headers["x-panda-bot"] = id;
+    const req = new Request("https://worker.invalid/v1/test/admin/sendMessage", {
+      method: "POST", headers, body: JSON.stringify(message),
+    });
+    const res = await handle(req, env, () => { calls++; return ok(true); }, timingSafeEqual);
+    assert.equal(res.status, 403);
+  }
+  assert.equal(calls, 0);
 });

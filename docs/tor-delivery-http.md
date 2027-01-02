@@ -38,3 +38,18 @@ controls future lease eligibility. No promise of exactly-once Telegram.
 Tests reuse the existing WireMock private-transport fixtures, cover fixed
 routes, lease/scope, uncertain begin and receipt, complete 429 delay,
 foreign/malformed grants and a mismatched receipt acknowledgement.
+
+## Single text delivery
+
+WorkerPoller::deliver_one runs on a blocking worker thread. It checks the
+endpoint and test recipient configuration before claiming one reference.
+Sender checks the exact lease, destination and text after begin. The
+private gateway sends chat_id and text once with the configured bot ID in
+X-Panda-Bot. The Worker checks this ID against its own bot before forwarding.
+Success requires the expected chat and a positive message ID. A 403 alone
+does not establish that the user blocked the bot. Ambiguous responses are
+recorded as unknown. A lost record acknowledgement never prompts a resend.
+
+Tests use separate local HTTP doubles for TOR and Worker. The three
+executables still refuse live mode. TOR must implement the delivery API,
+authorize each send and reconcile receipts before live acceptance.

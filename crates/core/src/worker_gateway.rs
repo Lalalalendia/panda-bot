@@ -1,6 +1,7 @@
 //! CORE-001/006/008: HTTP transport adapted from Lalalalendia/bot.
 //! Source: src/telegram.rs at ff30fb6469fb77b7de947791328fae9277bf62f4.
 //! Synchronous poller only; use a dedicated synchronous worker thread.
+mod outbound;
 mod preflight;
 
 use crate::delivery::Endpoint;

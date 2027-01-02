@@ -11,6 +11,9 @@ No route is deployed by this change. Use distinct bindings in each instance:
   and request bodies out of logs, traces and configuration files.
 
 POST /v1/{stage}/{profile}/{method} requires Bearer authentication.
+For sendMessage, also pass X-Panda-Bot with the expected decimal BOT_ID.
+A missing or mismatched ID is rejected before contacting Telegram. This
+header stays inside the Worker. Upgrade callers before enabling this route.
 Send JSON with numeric chat IDs. The method allowlists live in policy.mjs.
 The calling service must check getMe and getWebhookInfo before polling,
 check the actor, chat, eligibility and environment for every update, and

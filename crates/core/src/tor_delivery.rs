@@ -36,6 +36,10 @@ impl TorDelivery {
         })
     }
 
+    pub(crate) fn endpoint(&self) -> Endpoint {
+        self.endpoint
+    }
+
     /// Claim at most one reference. An empty result is not a cached grant.
     pub fn claim(&self) -> Result<Option<Lease>, Failure> {
         let body = self.call(CLAIM, scope(self.endpoint), MAX_RECEIPT)?;

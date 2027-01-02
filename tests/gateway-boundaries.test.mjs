@@ -12,7 +12,8 @@ const bindings = {
 function request(method, body) {
   return new Request("https://worker.invalid/v1/test/tor/" + method, {
     method: "POST",
-    headers: { authorization: "Bearer " + bindings.GATEWAY_KEY, "content-type": "application/json" },
+    headers: { authorization: "Bearer " + bindings.GATEWAY_KEY, "content-type": "application/json",
+      "x-panda-bot": bindings.BOT_ID },
     body: JSON.stringify(body),
   });
 }
