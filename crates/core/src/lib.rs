@@ -29,8 +29,13 @@ pub fn run(profile: Profile, mut args: impl Iterator<Item = OsString>) -> ExitCo
         return ExitCode::SUCCESS;
     }
     #[cfg(unix)]
-    if profile == Profile::Admin && command.is_some_and(|s| s == "--deliver-test-once") {
-        return test_delivery::run();
+    if profile == Profile::Admin {
+        if command.as_ref().is_some_and(|s| s == "--deliver-test-once") {
+            return test_delivery::run();
+        }
+        if command.is_some_and(|s| s == "--poll-test-once") {
+            return test_delivery::run_poll();
+        }
     }
     eprintln!("Production disabled. Use --check for the local profile check.");
     ExitCode::FAILURE
@@ -47,6 +52,7 @@ mod tests {
             vec!["--check", "--profile=admin"],
             vec!["--live"],
             vec!["--deliver-test-once"],
+            vec!["--poll-test-once"],
             vec!["--deliver-test-once", "--profile=admin"],
         ] {
             assert_eq!(

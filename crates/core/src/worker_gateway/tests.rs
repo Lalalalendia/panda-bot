@@ -236,3 +236,62 @@ async fn promo_receives_anonymous_poll_totals_without_changing_other_profiles(
     server.verify().await;
     Ok(())
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn admin_poll_requires_exact_tor_ack_without_replay() -> Result<(), PollError> {
+    use crate::test_delivery::poll_cycle;
+    use crate::tor_http::TorHttp;
+    use crate::tor_inbox::ServiceCredential;
+
+    for acknowledged in [9, 8] {
+        let tor = MockServer::start().await;
+        let worker = MockServer::start().await;
+        ready(&worker, Profile::Admin, false).await;
+        let event = json!({"update_id": 8, "message": {"message_id": 3}});
+        wire(&worker, Profile::Admin, "getUpdates", json!([event])).await;
+        let cursor = |offset: u64| {
+            json!({
+                "bot_id": 1, "profile": "admin", "stage": "test",
+                "generation": 7, "offset": offset
+            })
+        };
+        let mut batch = cursor(8);
+        batch["updates"] = json!([event]);
+        let claim = json!({"bot_id": 1, "profile": "admin", "stage": "test"});
+        for (route, body, reply) in [
+            ("claim", claim, cursor(8)),
+            ("commit", batch, cursor(acknowledged)),
+        ] {
+            Mock::given(method("POST"))
+                .and(path(format!("/internal/panda/v1/inbox/{route}")))
+                .and(header(
+                    "authorization",
+                    format!("Bearer {}", "b".repeat(32)),
+                ))
+                .and(body_json(body))
+                .respond_with(ResponseTemplate::new(200).set_body_json(reply))
+                .expect(1)
+                .mount(&tor)
+                .await;
+        }
+        let origin = worker.uri();
+        let socket = tor.uri();
+        let result = tokio::task::spawn_blocking(move || {
+            let endpoint = scope(Profile::Admin);
+            let mut gateway = WorkerPoller::build(endpoint, &origin, &"a".repeat(32), true)?;
+            let key = ServiceCredential::new("b".repeat(32))?;
+            poll_cycle(&mut gateway, endpoint, key, TorHttp::mock(&socket)?)
+        })
+        .await
+        .map_err(|_| PollError::Unavailable)?;
+        if acknowledged == 9 {
+            assert_eq!(result, Ok(1));
+        } else {
+            assert_eq!(result, Err(PollError::Protocol));
+        }
+        tor.verify().await;
+        worker.verify().await;
+    }
+    Ok(())
+}
