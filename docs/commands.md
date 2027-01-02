@@ -70,3 +70,24 @@ update ID. Recheck at delivery. No arbitrary text fields, no sender or
 direct business actions here. The production TOR adapter, live routing
 and notification subscriptions are still pending. No new HTTP routes,
 credentials or dependencies. The fixtures are local only.
+
+## PANDA-ADMIN-01 · F32–F36, F38–F46 · alert evaluation
+
+The Admin library evaluates 36 numeric signals from typed reports. TOR
+supplies consent, fresh access, policy and current checkpoint. Partition
+by complete stream including environment, recipient, revisions, signal,
+source subscription and window. A changed policy requires a new revision
+and a fresh stream. Never reuse a previous user's checkpoint.
+
+Thresholds are inclusive. Configure clear < warning < critical, reversed
+for certificate days remaining. A missing measurement advances ordering
+without changing incident status. Repeats are counted, escalation is
+immediate and stays latched until a measured recovery. Warnings use the
+authorized immediate or digest route. TOR must supersede pending digest
+items after escalation or recovery and recheck permissions before delivery.
+
+Commit the checkpoint and optional intent in one TOR transaction, comparing
+the prior sequence and revalidating all grants and deadlines. On lost
+response reload authoritative state before replay. Never infer delivery
+from a checkpoint. Only a test store exists here. No autonomous polling,
+live TOR store, digest scheduler or Telegram sends are enabled by this PR.

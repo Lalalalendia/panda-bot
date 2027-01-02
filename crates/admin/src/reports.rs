@@ -16,6 +16,15 @@ macro_rules! reports {
                 }
             }
 
+            pub(crate) fn label(&self, field: &str) -> Result<&'static str, Error> {
+                match self {
+                    $(Self::$kind { .. } => match field {
+                        $(stringify!($field) => Ok($label),)+
+                        _ => Err(Error::Mismatch),
+                    }),+
+                }
+            }
+
             fn metrics(&self) -> Vec<(&'static str, Option<u64>)> {
                 match self {
                     $(Self::$kind { $($field),+ } => vec![$(($label, *$field)),+]),+
@@ -142,9 +151,8 @@ reports! {
 }
 
 impl Report {
-    pub(crate) fn lines(&self) -> Result<String, Error> {
-        let metrics = self.metrics();
-        if matches!(self, Self::Vps { .. }) && metrics.iter().any(|(_, v)| *v > Some(100)) {
+    pub(crate) fn validate(&self) -> Result<(), Error> {
+        if matches!(self, Self::Vps { .. }) && self.metrics().iter().any(|(_, v)| *v > Some(100)) {
             return Err(Error::Mismatch);
         }
         if let Self::Latency {
@@ -157,7 +165,13 @@ impl Report {
                 return Err(Error::Mismatch);
             }
         }
-        Ok(metrics
+        Ok(())
+    }
+
+    pub(crate) fn lines(&self) -> Result<String, Error> {
+        self.validate()?;
+        Ok(self
+            .metrics()
             .into_iter()
             .map(|(label, number)| match number {
                 Some(n) => format!("{label}: {n}"),
