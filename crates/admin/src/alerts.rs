@@ -96,7 +96,7 @@ pub trait Store {
 }
 
 impl Policy {
-    fn levels(&self, value: u64) -> Result<(bool, bool, bool), Error> {
+    pub(crate) fn levels(&self, value: u64) -> Result<(bool, bool, bool), Error> {
         let low = self.stream.signal == Signal::CertificatesDaysLeft;
         let (clear, warn, critical) = (self.clear, self.warning, self.critical);
         if low && critical < warn && warn < clear {
@@ -146,7 +146,7 @@ impl Policy {
         }
     }
 
-    fn notice(
+    pub(crate) fn notice(
         &self,
         observation: &Observation,
         change: Change,

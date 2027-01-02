@@ -1,5 +1,6 @@
 //! PANDA-ADMIN-01. Read-only private requests from the authenticated inbox.
 pub mod alerts;
+pub mod digest;
 mod reports;
 pub use reports::Report;
 

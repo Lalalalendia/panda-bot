@@ -91,3 +91,30 @@ the prior sequence and revalidating all grants and deadlines. On lost
 response reload authoritative state before replay. Never infer delivery
 from a checkpoint. Only a test store exists here. No autonomous polling,
 live TOR store, digest scheduler or Telegram sends are enabled by this PR.
+
+## PANDA-ADMIN-01 / F60 · scheduled digest processing
+
+Call `digest::tick` with a trusted clock and a TOR-issued calendar edition.
+TOR supplies the exact UTC period boundaries and due instant for the
+recipient's local day, week or month. The period is half-open. Do not
+derive a calendar month by adding 30 days or use the host timezone.
+A grant must expire before the next timezone offset transition. Reissue
+the same edition after a clock change, preserving its deduplication key.
+Quiet intervals include their start and exclude their end. Use None for
+no quiet hours. A deferred tick does not consume the edition.
+
+The store must return only granted, current period aggregates and at most
+one pending transition per stream, with its current checkpoint. TOR must
+supply the same policy revision throughout the batch. Close or escalate
+before dispatch to suppress obsolete warnings. Only a previously surfaced
+warning qualifies for a recovery digest. Critical incidents stay on the
+immediate path. Empty editions do not enqueue messages.
+
+Provisional batch bound: one section per Admin feature and at most 128
+pending streams. Reject excess input, never silently drop it. Keep whole
+blocks in order within Telegram's UTF-16 limit. The store must atomically
+compare the batch revision, verify rights and quiet hours, deduplicate
+by edition and insert all parts with stable indexes. On lost response
+reload the edition. Revalidate each part before delivery, including the
+current incident state. No production scheduler, TOR store or transport
+is activated by the library. Tests use an in-memory adapter.

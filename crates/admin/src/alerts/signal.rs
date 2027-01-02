@@ -10,7 +10,7 @@ macro_rules! signals {
         impl Signal {
             pub const ALL: &'static [Self] = &[$(Self::$signal),+];
 
-            pub(super) fn read(self, report: &Report) -> Result<(&'static str, Option<u64>), Error> {
+            pub(crate) fn read(self, report: &Report) -> Result<(&'static str, Option<u64>), Error> {
                 match (self, report) {
                     $((Self::$signal, Report::$kind { $field, .. }) => {
                         Ok((report.label(stringify!($field))?, *$field))
