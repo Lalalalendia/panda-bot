@@ -160,6 +160,26 @@ impl WorkerPoller {
         Ok(())
     }
 
+    /// Admin test runtime checks scope and expected private recipient before
+    /// any request, then verifies getMe before reserving a TOR intent.
+    #[cfg(unix)]
+    pub(crate) fn check_admin_test_identity(
+        &self,
+        expected: Endpoint,
+        chat: std::num::NonZeroI64,
+    ) -> Result<(), crate::delivery::Failure> {
+        if self.scope != expected
+            || self.scope.scope.profile != Profile::Admin
+            || self.scope.scope.environment != Environment::Test
+            || chat.get() <= 0
+            || chat.get().unsigned_abs() > MAX_SAFE_ID
+        {
+            return Err(crate::delivery::Failure::WrongEndpoint);
+        }
+        self.verify_identity()
+            .map_err(|_| crate::delivery::Failure::NotAuthorized)
+    }
+
     /// The original Shield24 preflight requires a writable supergroup and
     /// three moderation rights. Reuse it for explicit Promo test acceptance.
     /// No state changes, group enrollment or authority is granted here.

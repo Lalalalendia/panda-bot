@@ -249,3 +249,57 @@ async fn empty_queue_and_denied_handoff_never_send() -> Result<(), Failure> {
     }
     Ok(())
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn admin_test_runner_verifies_bot_before_claiming() -> Result<(), Failure> {
+    for bot_id in [1, 2] {
+        let tor = MockServer::start().await;
+        let worker = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/test/admin/getMe"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(telegram(json!({"id": bot_id, "is_bot": true}))),
+            )
+            .expect(1)
+            .mount(&worker)
+            .await;
+        let scope = json!({"bot_id":1,"stage":"test","profile":"admin"});
+        if bot_id == 1 {
+            let mut empty = scope.clone();
+            empty["lease"] = Value::Null;
+            tor_route(
+                &tor,
+                "claim",
+                scope,
+                ResponseTemplate::new(200).set_body_json(empty),
+            )
+            .await;
+        }
+        let origins = (tor.uri(), worker.uri());
+        let result = tokio::task::spawn_blocking(move || {
+            let (mut authority, gateway) = clients(origins)?;
+            crate::test_delivery::checked_cycle(
+                &gateway,
+                &mut authority,
+                NonZeroI64::new(2).ok_or(Failure::InvalidPayload)?,
+            )
+        })
+        .await
+        .map_err(|_| Failure::Unavailable)?;
+        if bot_id == 1 {
+            assert_eq!(result, Ok(None));
+        } else {
+            assert_eq!(result, Err(Failure::NotAuthorized));
+        }
+        tor.verify().await;
+        worker.verify().await;
+        assert_eq!(
+            tor.received_requests().await.map(|requests| requests.len()),
+            Some(usize::from(bot_id == 1))
+        );
+        assert_eq!(worker.received_requests().await.map(|r| r.len()), Some(1));
+    }
+    Ok(())
+}
