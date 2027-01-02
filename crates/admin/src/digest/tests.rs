@@ -131,8 +131,8 @@ impl Store for Memory {
         Ok(self.staged.is_empty().then(|| Grant {
             scope: self.scope,
             features: self.allowed.clone(),
-            due_at: DUE,
-            expires_at: END * 2,
+            due_at: self.scope.edition.period_end + 3600,
+            expires_at: self.scope.edition.period_end + END,
             quiet: self.quiet,
             offset_minutes: self.offset,
         }))
@@ -149,7 +149,8 @@ impl Store for Memory {
         deadline: u64,
         parts: &[String],
     ) -> Result<bool, Error> {
-        assert!(scope == self.scope && revision == ONE && deadline == END * 2);
+        assert!(scope == self.scope && revision == ONE);
+        assert_eq!(deadline, scope.edition.period_end + END);
         if self.revoked {
             return Err(Error::Denied);
         }
@@ -192,7 +193,10 @@ fn overnight_quiet_hours_use_local_time_and_exclusive_end() -> Result<(), Error>
 
 #[test]
 fn quiet_or_expired_during_read_is_not_staged() {
-    let cases = [(DUE + 60, Ok(Outcome::Deferred)), (END * 2, Err(Error::Stale))];
+    let cases = [
+        (DUE + 60, Ok(Outcome::Deferred)),
+        (END * 2, Err(Error::Stale)),
+    ];
     for (finish, expected) in cases {
         let mut store = Memory::new();
         store.quiet = Some(Quiet {
@@ -292,5 +296,30 @@ fn duplicate_sections_and_stale_reports_are_not_silently_truncated() -> Result<(
     let mut store = Memory::new();
     store.input()?.sections[0].expires_at = DUE;
     assert_eq!(store.run(DUE), Err(Error::Stale));
+    Ok(())
+}
+
+#[test]
+fn respects_calendar_periods_from_tor() -> Result<(), Error> {
+    let periods = [
+        (Cadence::Weekly, 7 * END - 3600, "за неделю"),
+        (Cadence::Monthly, 29 * END, "за месяц"),
+        (Cadence::Monthly, 31 * END, "за месяц"),
+    ];
+    for (cadence, end, title) in periods {
+        let mut store = Memory::new();
+        store.scope.edition.cadence = cadence;
+        store.scope.edition.period_end = end;
+        let scope = store.scope;
+        let batch = store.input()?;
+        batch.scope = scope;
+        batch.pending.clear();
+        batch.sections[0].scope = scope;
+        batch.sections[0].observed_at = end;
+        batch.sections[0].expires_at = end + END;
+        assert_eq!(store.run(end + 3599)?, Outcome::Deferred);
+        assert_eq!(store.run(end + 3600)?, Outcome::Staged(1));
+        assert!(store.staged[0].contains(title));
+    }
     Ok(())
 }
