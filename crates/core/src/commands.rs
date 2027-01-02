@@ -2,6 +2,9 @@
 //! The caller must consult current TOR permissions and feature availability.
 use crate::Profile;
 
+mod private;
+pub use private::{private_message, PrivateMessage};
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Chat {
     Private,
@@ -39,6 +42,12 @@ macro_rules! command {
             group: $group,
             query: $query,
         }
+    };
+}
+
+macro_rules! admin {
+    ($name:literal, $feature:literal, $title:literal) => {
+        command!(Admin, $name, $feature, $title, Administrator, false, false)
     };
 }
 
@@ -113,98 +122,28 @@ pub const COMMANDS: &[Command] = &[
         false
     ),
     command!(Tor, "teams", "F23", "Команды", Translator, false, false),
-    command!(
-        Admin,
-        "moderation",
-        "F25",
-        "Модерация",
-        Administrator,
-        false,
-        false
-    ),
-    command!(
-        Admin,
-        "reports",
-        "F26",
-        "Жалобы",
-        Administrator,
-        false,
-        false
-    ),
-    command!(
-        Admin,
-        "support",
-        "F27",
-        "Обращения",
-        Administrator,
-        false,
-        false
-    ),
-    command!(
-        Admin,
-        "activity",
-        "F31",
-        "Активность",
-        Administrator,
-        false,
-        false
-    ),
-    command!(
-        Admin,
-        "security",
-        "F34",
-        "Безопасность",
-        Administrator,
-        false,
-        false
-    ),
-    command!(
-        Admin,
-        "bans",
-        "F35",
-        "Fail2ban",
-        Administrator,
-        false,
-        false
-    ),
-    command!(
-        Admin,
-        "vps",
-        "F36",
-        "Состояние VPS",
-        Administrator,
-        false,
-        false
-    ),
-    command!(
-        Admin,
-        "github",
-        "F37",
-        "GitHub",
-        Administrator,
-        false,
-        false
-    ),
-    command!(Admin, "ci", "F38", "CI/CD", Administrator, false, false),
-    command!(
-        Admin,
-        "deployments",
-        "F39",
-        "Развёртывания",
-        Administrator,
-        false,
-        false
-    ),
-    command!(Admin, "seo", "F43", "SEO", Administrator, false, false),
-    command!(
-        Admin,
-        "queues",
-        "F44",
-        "Фоновые задачи",
-        Administrator,
-        false,
-        false
-    ),
+    admin!("moderation", "F25", "Модерация"),
+    admin!("reports", "F26", "Жалобы"),
+    admin!("support", "F27", "Обращения"),
+    admin!("turnover", "F28", "Оборот и комиссии"),
+    admin!("payouts", "F29", "Заявки на выплаты"),
+    admin!("registrations", "F30", "Регистрации"),
+    admin!("activity", "F31", "Активность"),
+    admin!("overdue", "F32", "Просроченные обращения"),
+    admin!("anomalies", "F33", "Аномалии"),
+    admin!("security", "F34", "Безопасность"),
+    admin!("bans", "F35", "Fail2ban"),
+    admin!("vps", "F36", "Состояние VPS"),
+    admin!("github", "F37", "GitHub"),
+    admin!("ci", "F38", "CI/CD"),
+    admin!("deployments", "F39", "Развёртывания"),
+    admin!("backups", "F40", "Резервные копии"),
+    admin!("errors", "F41", "Ошибки сайта"),
+    admin!("latency", "F42", "Время ответа"),
+    admin!("seo", "F43", "SEO"),
+    admin!("queues", "F44", "Фоновые задачи"),
+    admin!("dependencies", "F45", "Зависимости и уязвимости"),
+    admin!("certificates", "F46", "Сроки сертификатов"),
     command!(
         Promo,
         "channels",

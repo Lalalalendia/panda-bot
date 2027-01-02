@@ -4,6 +4,9 @@ use std::process::ExitCode;
 const PROFILE: Profile = Profile::Admin;
 
 fn main() -> ExitCode {
+    if !panda_admin::registry_valid() {
+        return ExitCode::FAILURE;
+    }
     run(PROFILE, std::env::args_os().skip(1))
 }
 
