@@ -7,9 +7,9 @@ fn registry_matches_roadmap_and_names_are_unique_per_profile() {
     for (index, command) in COMMANDS.iter().enumerate() {
         assert!(command.profile.owns(command.feature));
         assert!(valid_name(command.name));
-        assert!(!COMMANDS[..index].iter().any(|other| {
-            other.profile == command.profile && other.name == command.name
-        }));
+        assert!(!COMMANDS[..index]
+            .iter()
+            .any(|other| { other.profile == command.profile && other.name == command.name }));
         if command.group {
             assert_eq!(command.access, Access::Public);
             assert_eq!(command.profile, Profile::Tor);
@@ -93,10 +93,18 @@ fn bounded_unicode_query_and_exact_mention() {
         Invocation::Menu => panic!("search was not resolved"),
     }
     assert_eq!(
-        resolve(Profile::Tor, Chat::Private, BOT, "/search@OtherBot", |_| true).err(),
+        resolve(Profile::Tor, Chat::Private, BOT, "/search@OtherBot", |_| {
+            true
+        })
+        .err(),
         Some(CommandError::ForeignBot)
     );
-    for malformed in ["/search@PandaTestBot@OtherBot", "/search\nbook", "/SEARCH", "search"] {
+    for malformed in [
+        "/search@PandaTestBot@OtherBot",
+        "/search\nbook",
+        "/SEARCH",
+        "search",
+    ] {
         assert!(resolve(Profile::Tor, Chat::Private, BOT, malformed, |_| true).is_err());
     }
     let oversized = format!("/search {}", "🐉".repeat(129));

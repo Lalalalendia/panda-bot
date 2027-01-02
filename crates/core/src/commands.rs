@@ -45,34 +45,202 @@ macro_rules! command {
 pub const COMMANDS: &[Command] = &[
     command!(Tor, "search", "F09", "Поиск книг", Public, true, true),
     command!(Tor, "new", "TOR-GUEST-001", "Новинки", Public, true, false),
-    command!(Tor, "popular", "TOR-GUEST-001", "Популярное", Public, true, false),
-    command!(Tor, "collections", "TOR-GUEST-001", "Подборки", Public, true, false),
+    command!(
+        Tor,
+        "popular",
+        "TOR-GUEST-001",
+        "Популярное",
+        Public,
+        true,
+        false
+    ),
+    command!(
+        Tor,
+        "collections",
+        "TOR-GUEST-001",
+        "Подборки",
+        Public,
+        true,
+        false
+    ),
     command!(Tor, "support", "F12", "Поддержка", Public, false, false),
     command!(Tor, "library", "F04", "Библиотека", Bound, false, false),
-    command!(Tor, "continue", "F10", "Продолжить чтение", Bound, false, false),
-    command!(Tor, "recommendations", "F05", "Рекомендации", Bound, false, false),
+    command!(
+        Tor,
+        "continue",
+        "F10",
+        "Продолжить чтение",
+        Bound,
+        false,
+        false
+    ),
+    command!(
+        Tor,
+        "recommendations",
+        "F05",
+        "Рекомендации",
+        Bound,
+        false,
+        false
+    ),
     command!(Tor, "digest", "F11", "Дайджест", Bound, false, false),
     command!(Tor, "income", "F14", "Доходы", Translator, false, false),
-    command!(Tor, "book_stats", "F21", "Статистика книги", Translator, false, false),
-    command!(Tor, "queue", "F19", "Очередь глав", Translator, false, false),
-    command!(Tor, "payouts", "F22", "Статусы выплат", Translator, false, false),
+    command!(
+        Tor,
+        "book_stats",
+        "F21",
+        "Статистика книги",
+        Translator,
+        false,
+        false
+    ),
+    command!(
+        Tor,
+        "queue",
+        "F19",
+        "Очередь глав",
+        Translator,
+        false,
+        false
+    ),
+    command!(
+        Tor,
+        "payouts",
+        "F22",
+        "Статусы выплат",
+        Translator,
+        false,
+        false
+    ),
     command!(Tor, "teams", "F23", "Команды", Translator, false, false),
-    command!(Admin, "moderation", "F25", "Модерация", Administrator, false, false),
-    command!(Admin, "reports", "F26", "Жалобы", Administrator, false, false),
-    command!(Admin, "support", "F27", "Обращения", Administrator, false, false),
-    command!(Admin, "activity", "F31", "Активность", Administrator, false, false),
-    command!(Admin, "security", "F34", "Безопасность", Administrator, false, false),
-    command!(Admin, "bans", "F35", "Fail2ban", Administrator, false, false),
-    command!(Admin, "vps", "F36", "Состояние VPS", Administrator, false, false),
-    command!(Admin, "github", "F37", "GitHub", Administrator, false, false),
+    command!(
+        Admin,
+        "moderation",
+        "F25",
+        "Модерация",
+        Administrator,
+        false,
+        false
+    ),
+    command!(
+        Admin,
+        "reports",
+        "F26",
+        "Жалобы",
+        Administrator,
+        false,
+        false
+    ),
+    command!(
+        Admin,
+        "support",
+        "F27",
+        "Обращения",
+        Administrator,
+        false,
+        false
+    ),
+    command!(
+        Admin,
+        "activity",
+        "F31",
+        "Активность",
+        Administrator,
+        false,
+        false
+    ),
+    command!(
+        Admin,
+        "security",
+        "F34",
+        "Безопасность",
+        Administrator,
+        false,
+        false
+    ),
+    command!(
+        Admin,
+        "bans",
+        "F35",
+        "Fail2ban",
+        Administrator,
+        false,
+        false
+    ),
+    command!(
+        Admin,
+        "vps",
+        "F36",
+        "Состояние VPS",
+        Administrator,
+        false,
+        false
+    ),
+    command!(
+        Admin,
+        "github",
+        "F37",
+        "GitHub",
+        Administrator,
+        false,
+        false
+    ),
     command!(Admin, "ci", "F38", "CI/CD", Administrator, false, false),
-    command!(Admin, "deployments", "F39", "Развёртывания", Administrator, false, false),
+    command!(
+        Admin,
+        "deployments",
+        "F39",
+        "Развёртывания",
+        Administrator,
+        false,
+        false
+    ),
     command!(Admin, "seo", "F43", "SEO", Administrator, false, false),
-    command!(Admin, "queues", "F44", "Фоновые задачи", Administrator, false, false),
-    command!(Promo, "channels", "PROMO-CHANNEL-001", "Сообщества", CommunityManager, false, false),
-    command!(Promo, "guard", "PROMO-GUARD-016", "Модерация сообщества", CommunityManager, false, false),
-    command!(Promo, "audience", "PROMO-AUD-001", "Аудитория", CommunityManager, false, false),
-    command!(Promo, "directory", "PROMO-DIR-001", "Каталог сообществ", Public, false, false),
+    command!(
+        Admin,
+        "queues",
+        "F44",
+        "Фоновые задачи",
+        Administrator,
+        false,
+        false
+    ),
+    command!(
+        Promo,
+        "channels",
+        "PROMO-CHANNEL-001",
+        "Сообщества",
+        CommunityManager,
+        false,
+        false
+    ),
+    command!(
+        Promo,
+        "guard",
+        "PROMO-GUARD-016",
+        "Модерация сообщества",
+        CommunityManager,
+        false,
+        false
+    ),
+    command!(
+        Promo,
+        "audience",
+        "PROMO-AUD-001",
+        "Аудитория",
+        CommunityManager,
+        false,
+        false
+    ),
+    command!(
+        Promo,
+        "directory",
+        "PROMO-DIR-001",
+        "Каталог сообществ",
+        Public,
+        false,
+        false
+    ),
 ];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -98,12 +266,13 @@ fn visible(command: &Command, profile: Profile, chat: Chat) -> bool {
 fn valid_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 32
-        && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
 fn valid_bot_name(name: &str) -> bool {
-    (5..=32).contains(&name.len())
-        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    (5..=32).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
 /// Strict parsing. Never dispatch commands addressed to another bot.
@@ -160,11 +329,7 @@ pub fn resolve<'a>(
 
 /// Menu is only a projection of currently authorized features, not a grant.
 /// Render as plain text with no Telegram parse_mode.
-pub fn menu(
-    profile: Profile,
-    chat: Chat,
-    mut allowed: impl FnMut(&Command) -> bool,
-) -> String {
+pub fn menu(profile: Profile, chat: Chat, mut allowed: impl FnMut(&Command) -> bool) -> String {
     COMMANDS
         .iter()
         .filter(|command| visible(command, profile, chat) && allowed(command))
