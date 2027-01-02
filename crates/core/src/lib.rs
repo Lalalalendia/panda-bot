@@ -4,6 +4,8 @@ pub mod delivery;
 mod http_client;
 pub mod inbox;
 pub mod tor_delivery;
+#[cfg(unix)]
+pub mod tor_digest;
 pub mod tor_http;
 pub mod tor_inbox;
 pub mod worker_gateway;

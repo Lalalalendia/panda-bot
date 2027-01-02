@@ -10,6 +10,24 @@ macro_rules! reports {
         impl Report {
             pub const FEATURES: &'static [&'static str] = &[$($code),+];
 
+            #[cfg(unix)]
+            pub fn from_metrics(
+                code: &str,
+                mut fields: panda_core::tor_digest::Metrics,
+            ) -> Result<Self, Error> {
+                let report = match code {
+                    $($code => Self::$kind {
+                        $($field: fields.remove(stringify!($field)).ok_or(Error::Mismatch)?),+
+                    }),+,
+                    _ => return Err(Error::Mismatch),
+                };
+                if !fields.is_empty() {
+                    return Err(Error::Mismatch);
+                }
+                report.validate()?;
+                Ok(report)
+            }
+
             pub fn feature(&self) -> &'static str {
                 match self {
                     $(Self::$kind { .. } => $code),+
