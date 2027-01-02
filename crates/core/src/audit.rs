@@ -1,9 +1,9 @@
 //! CORE-007. Minimal operational logs; canonical audit remains in TOR.
 pub mod retention;
 
-use crate::{Environment, Scope};
 #[cfg(unix)]
 use crate::Profile;
+use crate::{Environment, Scope};
 use std::io::{self, Write};
 #[cfg(unix)]
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -42,12 +42,7 @@ impl Event {
 /// No arbitrary fields: never accepts text, IDs, destination, credentials,
 /// request data, error strings or paths. The caller cannot inject log lines.
 /// This operational record is not a business audit or delivery receipt.
-pub fn write_local(
-    writer: &mut impl Write,
-    scope: Scope,
-    at: u64,
-    event: Event,
-) -> io::Result<()> {
+pub fn write_local(writer: &mut impl Write, scope: Scope, at: u64, event: Event) -> io::Result<()> {
     if at == 0 || at > 253_402_300_799 {
         return Err(io::Error::from(io::ErrorKind::InvalidInput));
     }
@@ -67,12 +62,19 @@ pub fn write_local(
 /// cause the caller to repeat a Telegram handoff or change its exit status.
 #[cfg(unix)]
 pub(crate) fn emit_admin_test(event: Event) -> io::Result<()> {
-    let at = SystemTime::now().duration_since(UNIX_EPOCH)
-        .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?.as_secs();
-    write_local(&mut io::stderr().lock(), Scope {
-        profile: Profile::Admin,
-        environment: Environment::Test,
-    }, at, event)
+    let at = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?
+        .as_secs();
+    write_local(
+        &mut io::stderr().lock(),
+        Scope {
+            profile: Profile::Admin,
+            environment: Environment::Test,
+        },
+        at,
+        event,
+    )
 }
 
 #[cfg(test)]

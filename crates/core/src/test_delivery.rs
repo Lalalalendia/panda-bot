@@ -239,7 +239,9 @@ pub(crate) fn run() -> ExitCode {
         Ok(None) => crate::audit::Event::DeliveryEmpty,
         Ok(Some(Receipt::RateLimited(_))) => crate::audit::Event::DeliveryDeferred,
         Ok(Some(Receipt::Unknown)) => crate::audit::Event::DeliveryUnknown,
-        Ok(Some(Receipt::Blocked | Receipt::Moved(_) | Receipt::Rejected)) => crate::audit::Event::DeliveryRejected,
+        Ok(Some(Receipt::Blocked | Receipt::Moved(_) | Receipt::Rejected)) => {
+            crate::audit::Event::DeliveryRejected
+        }
         Err(_) => crate::audit::Event::DeliveryUnconfirmed,
     };
     let _ = crate::audit::emit_admin_test(event);

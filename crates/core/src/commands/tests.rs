@@ -132,14 +132,25 @@ fn plaintext_is_bounded_without_truncating_or_interpreting_markup() {
 fn shared_login_command_is_exact_and_never_public_or_cross_profile() {
     assert!(!Profile::Tor.owns("F57"));
     assert!(panda_contracts::shared_feature("F57"));
-    let login = COMMANDS.iter().find(|c| c.name == "login" && c.profile == Profile::Tor);
+    let login = COMMANDS
+        .iter()
+        .find(|c| c.name == "login" && c.profile == Profile::Tor);
     assert!(login.is_some_and(Command::registered));
     if let Some(login) = login {
-        let wrong = Command { profile: Profile::Admin, ..*login };
+        let wrong = Command {
+            profile: Profile::Admin,
+            ..*login
+        };
         assert!(!wrong.registered());
-        let wrong = Command { group: true, ..*login };
+        let wrong = Command {
+            group: true,
+            ..*login
+        };
         assert!(!wrong.registered());
-        let wrong = Command { feature: "F59", ..*login };
+        let wrong = Command {
+            feature: "F59",
+            ..*login
+        };
         assert!(!wrong.registered());
     }
     assert!(resolve(Profile::Tor, Chat::Private, BOT, "/login", |_| true).is_ok());

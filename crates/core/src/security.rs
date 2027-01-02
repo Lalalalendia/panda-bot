@@ -17,7 +17,9 @@ impl LoginStatus {
     pub fn description(self) -> &'static str {
         match self {
             Self::Disabled => "Вход через Telegram не включён для вашей учётной записи.",
-            Self::Enabled { .. } => "Вход через Telegram включён. Для входа используйте страницу TOR.",
+            Self::Enabled { .. } => {
+                "Вход через Telegram включён. Для входа используйте страницу TOR."
+            }
             Self::Unavailable => "Состояние входа через Telegram недоступно.",
         }
     }
@@ -87,7 +89,9 @@ impl Alert {
             AlertKind::LinkChanged => "Изменена привязка Telegram".to_owned(),
             AlertKind::SessionsRevoked => "Отозваны сеансы TOR".to_owned(),
         };
-        Some(format!("{description}\nВремя (UTC): {date}\nПроверьте безопасность аккаунта на сайте TOR."))
+        Some(format!(
+            "{description}\nВремя (UTC): {date}\nПроверьте безопасность аккаунта на сайте TOR."
+        ))
     }
 }
 

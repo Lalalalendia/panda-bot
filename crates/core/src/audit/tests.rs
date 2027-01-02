@@ -7,7 +7,10 @@ const DAY: u64 = 86_400;
 
 fn endpoint() -> Endpoint {
     Endpoint {
-        scope: Scope { profile: Profile::Admin, environment: Environment::Test },
+        scope: Scope {
+            profile: Profile::Admin,
+            environment: Environment::Test,
+        },
         bot_id: NonZeroU64::MIN,
     }
 }
@@ -65,7 +68,10 @@ fn exact_retention_boundaries_for_all_expiring_classes() -> Result<(), Error> {
         let candidate = row(class);
         let expiry = DAY + days * DAY;
         assert_eq!(candidate.expires_at, Some(expiry));
-        let mut store = Fixture { rows: vec![candidate], ..Fixture::default() };
+        let mut store = Fixture {
+            rows: vec![candidate],
+            ..Fixture::default()
+        };
         assert_eq!(sweep(endpoint(), expiry - 1, &mut store)?.protected, 1);
         assert!(store.writes.is_empty());
         assert_eq!(sweep(endpoint(), expiry, &mut store)?.removed, 1);
@@ -75,11 +81,19 @@ fn exact_retention_boundaries_for_all_expiring_classes() -> Result<(), Error> {
 }
 
 #[test]
-fn protected_classes_states_and_missing_replay_or_aggregate_fences_never_purge() -> Result<(), Error> {
-    for class in [Class::PostHistory, Class::AnonymousAggregate, Class::RawMembership] {
+fn protected_classes_states_and_missing_replay_or_aggregate_fences_never_purge() -> Result<(), Error>
+{
+    for class in [
+        Class::PostHistory,
+        Class::AnonymousAggregate,
+        Class::RawMembership,
+    ] {
         let mut candidate = row(class);
         candidate.expires_at = Some(DAY);
-        let mut store = Fixture { rows: vec![candidate], ..Fixture::default() };
+        let mut store = Fixture {
+            rows: vec![candidate],
+            ..Fixture::default()
+        };
         assert_eq!(sweep(endpoint(), NOW, &mut store)?.protected, 1);
         assert!(store.writes.is_empty());
     }
@@ -93,7 +107,10 @@ fn protected_classes_states_and_missing_replay_or_aggregate_fences_never_purge()
             4 => candidate.expires_at = Some(DAY),
             _ => candidate.created_at = u64::MAX,
         }
-        let mut store = Fixture { rows: vec![candidate], ..Fixture::default() };
+        let mut store = Fixture {
+            rows: vec![candidate],
+            ..Fixture::default()
+        };
         assert_eq!(sweep(endpoint(), NOW, &mut store)?.protected, 1);
         assert!(store.writes.is_empty());
     }
@@ -116,7 +133,10 @@ fn reject_mixed_scopes_and_duplicates_before_any_write() {
         assert_eq!(sweep(endpoint(), NOW, &mut store), Err(Error::Mismatch));
         assert!(store.writes.is_empty());
     }
-    let mut store = Fixture { rows: vec![row(Class::Technical); BATCH_LIMIT + 1], ..Fixture::default() };
+    let mut store = Fixture {
+        rows: vec![row(Class::Technical); BATCH_LIMIT + 1],
+        ..Fixture::default()
+    };
     assert_eq!(sweep(endpoint(), NOW, &mut store), Err(Error::Mismatch));
     assert!(store.writes.is_empty());
 }
@@ -125,7 +145,9 @@ fn reject_mixed_scopes_and_duplicates_before_any_write() {
 fn concurrent_revision_and_unavailable_store_are_not_reported_as_removed() -> Result<(), Error> {
     let candidate = row(Class::Technical);
     let mut store = Fixture {
-        rows: vec![candidate], change: true, ..Fixture::default()
+        rows: vec![candidate],
+        change: true,
+        ..Fixture::default()
     };
     let report = sweep(endpoint(), NOW, &mut store)?;
     assert_eq!(report.changed, 1);

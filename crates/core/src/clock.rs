@@ -3,8 +3,7 @@
 pub fn timestamp(seconds: u64, offset: u64) -> Option<String> {
     let seconds = seconds
         .checked_add(offset)
-        .filter(|v| *v <= 253_402_300_799)
-        ?;
+        .filter(|v| *v <= 253_402_300_799)?;
     let day = (seconds / 86_400) as i64 + 719_468;
     let era = day / 146_097;
     let doe = day - era * 146_097;

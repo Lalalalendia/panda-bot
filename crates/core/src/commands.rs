@@ -36,9 +36,12 @@ impl Command {
     /// turn all Core capabilities into commands or broaden profile access.
     pub fn registered(&self) -> bool {
         self.profile.owns(self.feature)
-            || (self.profile == Profile::Tor && self.name == "login"
-                && self.feature == "F57" && self.access == Access::Bound
-                && !self.group && !self.query
+            || (self.profile == Profile::Tor
+                && self.name == "login"
+                && self.feature == "F57"
+                && self.access == Access::Bound
+                && !self.group
+                && !self.query
                 && panda_contracts::shared_feature(self.feature))
     }
 }
@@ -85,7 +88,15 @@ pub const COMMANDS: &[Command] = &[
         false
     ),
     command!(Tor, "support", "F12", "Поддержка", Public, false, false),
-    command!(Tor, "login", "F57", "Вход через Telegram", Bound, false, false),
+    command!(
+        Tor,
+        "login",
+        "F57",
+        "Вход через Telegram",
+        Bound,
+        false,
+        false
+    ),
     command!(Tor, "library", "F04", "Библиотека", Bound, false, false),
     command!(
         Tor,

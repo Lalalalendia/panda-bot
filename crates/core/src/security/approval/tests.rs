@@ -4,7 +4,10 @@ use std::cell::Cell;
 
 fn endpoint() -> Endpoint {
     Endpoint {
-        scope: Scope { profile: Profile::Tor, environment: Environment::Test },
+        scope: Scope {
+            profile: Profile::Tor,
+            environment: Environment::Test,
+        },
         bot_id: NonZeroU64::MIN,
     }
 }
@@ -19,7 +22,10 @@ fn event(command: &str) -> Update {
             "from": {"id":9, "is_bot":false}, "text":text
         }
     });
-    Update { id: 7, payload: payload.to_string().into_bytes() }
+    Update {
+        id: 7,
+        payload: payload.to_string().into_bytes(),
+    }
 }
 
 struct Tor {
@@ -31,7 +37,12 @@ struct Tor {
 
 impl Tor {
     fn new() -> Self {
-        Self { change: 0, grants: 0, writes: 0, recorded: None }
+        Self {
+            change: 0,
+            grants: 0,
+            writes: 0,
+            recorded: None,
+        }
     }
 
     fn run(&mut self, command: &str) -> Result<Recorded, Error> {
@@ -61,7 +72,11 @@ impl Authority for Tor {
             resource_revision: NonZeroU64::MIN,
             intent_digest: if self.change == 5 { [0; 32] } else { [1; 32] },
             issued_at: if self.change == 6 { 101 } else { 90 },
-            expires_at: match self.change { 7 => 110, 8 => 391, _ => 150 },
+            expires_at: match self.change {
+                7 => 110,
+                8 => 391,
+                _ => 150,
+            },
         })
     }
 
@@ -105,8 +120,11 @@ fn stale_and_wrong_scope_actor_update_or_decision_never_record() {
     }
     let mut tor = Tor::new();
     let clock = Cell::new(100);
-    assert_eq!(handle(endpoint(), &event("/confirm_action"), &mut tor,
-        || clock.replace(clock.get() + 60)), Err(Error::Stale));
+    assert_eq!(
+        handle(endpoint(), &event("/confirm_action"), &mut tor, || clock
+            .replace(clock.get() + 60)),
+        Err(Error::Stale)
+    );
     assert_eq!(tor.writes, 0);
 }
 
@@ -124,7 +142,11 @@ fn final_recheck_and_exact_receipt_are_required() {
 #[test]
 fn no_group_forwarded_bot_or_untrusted_command_reaches_authority() {
     let mut tor = Tor::new();
-    for command in ["/approve", "/confirm_action@OtherBot", "/confirm_action extra"] {
+    for command in [
+        "/approve",
+        "/confirm_action@OtherBot",
+        "/confirm_action extra",
+    ] {
         assert!(tor.run(command).is_err());
     }
     for (before, after) in [
@@ -136,7 +158,9 @@ fn no_group_forwarded_bot_or_untrusted_command_reaches_authority() {
         ("AAAAAAAA", "AAAAAAA!"),
     ] {
         let mut update = event("/confirm_action");
-        update.payload = String::from_utf8_lossy(&update.payload).replace(before, after).into_bytes();
+        update.payload = String::from_utf8_lossy(&update.payload)
+            .replace(before, after)
+            .into_bytes();
         assert!(handle(endpoint(), &update, &mut tor, || 110).is_err());
     }
     assert_eq!(tor.grants, 0);

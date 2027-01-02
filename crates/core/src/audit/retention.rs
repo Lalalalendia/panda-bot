@@ -61,7 +61,10 @@ impl Candidate {
         };
         self.state == State::Terminal
             && self.created_at > 0
-            && self.created_at.checked_add(age).is_some_and(|minimum| expiry >= minimum)
+            && self
+                .created_at
+                .checked_add(age)
+                .is_some_and(|minimum| expiry >= minimum)
             && expiry <= now
             && self.replay_fenced
             && self.aggregates_preserved
@@ -107,18 +110,16 @@ pub struct Report {
 /// One bounded pass. Validate the entire returned page before any deletion.
 /// Prior successful deletions are not rolled back if a later call fails.
 /// Caller must reread canonical state after any unavailable result.
-pub fn sweep(
-    endpoint: Endpoint,
-    now: u64,
-    store: &mut impl Store,
-) -> Result<Report, Error> {
+pub fn sweep(endpoint: Endpoint, now: u64, store: &mut impl Store) -> Result<Report, Error> {
     if !crate::inbox::valid_endpoint(endpoint) || now == 0 {
         return Err(Error::Invalid);
     }
     let candidates = store.due(endpoint, now, BATCH_LIMIT)?;
     let mut ids = BTreeSet::new();
     if candidates.len() > BATCH_LIMIT
-        || candidates.iter().any(|row| row.endpoint != endpoint || !ids.insert(row.id))
+        || candidates
+            .iter()
+            .any(|row| row.endpoint != endpoint || !ids.insert(row.id))
     {
         return Err(Error::Mismatch);
     }

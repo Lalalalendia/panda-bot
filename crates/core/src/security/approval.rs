@@ -75,11 +75,26 @@ pub trait Authority {
 fn canonical_code(value: &str) -> bool {
     let bytes = value.as_bytes();
     bytes.len() == 43
-        && bytes[..42].iter().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+        && bytes[..42]
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
         && matches!(
             bytes[42],
-            b'A' | b'E' | b'I' | b'M' | b'Q' | b'U' | b'Y' | b'c' |
-            b'g' | b'k' | b'o' | b's' | b'w' | b'0' | b'4' | b'8'
+            b'A' | b'E'
+                | b'I'
+                | b'M'
+                | b'Q'
+                | b'U'
+                | b'Y'
+                | b'c'
+                | b'g'
+                | b'k'
+                | b'o'
+                | b's'
+                | b'w'
+                | b'0'
+                | b'4'
+                | b'8'
         )
 }
 
@@ -125,7 +140,9 @@ pub fn handle(
         return Err(Error::Mismatch);
     }
     let checked = now();
-    if checked < started || grant.issued_at == 0 || grant.issued_at > input.date
+    if checked < started
+        || grant.issued_at == 0
+        || grant.issued_at > input.date
         || grant.expires_at <= checked
         || grant.expires_at > grant.issued_at.saturating_add(MAX_LIFETIME)
         || checked - started >= MAX_LIFETIME
