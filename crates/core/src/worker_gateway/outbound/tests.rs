@@ -69,6 +69,15 @@ async fn tor_route(server: &MockServer, name: &str, body: Value, response: Respo
         .await;
 }
 
+fn clients(origins: (String, String)) -> Result<(TorDelivery, WorkerPoller), Failure> {
+    let auth = ServiceCredential::new("a".repeat(32)).map_err(|_| Failure::InvalidPayload)?;
+    let http = TorHttp::mock(&origins.0).map_err(|_| Failure::Unavailable)?;
+    let authority = TorDelivery::new(ADMIN, auth, http)?;
+    let gateway = WorkerPoller::build(ADMIN, &origins.1, &"b".repeat(32), true)
+        .map_err(|_| Failure::Unavailable)?;
+    Ok((authority, gateway))
+}
+
 async fn cycle(
     worker_response: ResponseTemplate,
     evidence: Value,
@@ -122,11 +131,7 @@ async fn cycle(
         .await;
     let origins = (tor.uri(), worker.uri());
     let result = tokio::task::spawn_blocking(move || {
-        let auth = ServiceCredential::new("a".repeat(32)).map_err(|_| Failure::InvalidPayload)?;
-        let http = TorHttp::mock(&origins.0).map_err(|_| Failure::Unavailable)?;
-        let mut authority = TorDelivery::new(ADMIN, auth, http)?;
-        let gateway = WorkerPoller::build(ADMIN, &origins.1, &"b".repeat(32), true)
-            .map_err(|_| Failure::Unavailable)?;
+        let (mut authority, gateway) = clients(origins)?;
         gateway.deliver_one(&mut authority, NonZeroI64::new(-2))
     })
     .await
@@ -178,4 +183,69 @@ async fn full_delay_is_recorded_without_local_retry() {
     )
     .await;
     assert!(matches!(result, Ok(Some(Receipt::RateLimited(delay))) if delay.get() == 86401));
+}
+
+#[tokio::test]
+async fn wrong_scope_or_missing_test_recipient_never_claims() -> Result<(), Failure> {
+    let tor = MockServer::start().await;
+    let worker = MockServer::start().await;
+    let origins = (tor.uri(), worker.uri());
+    tokio::task::spawn_blocking(move || -> Result<(), Failure> {
+        let auth = ServiceCredential::new("a".repeat(32)).map_err(|_| Failure::InvalidPayload)?;
+        let http = TorHttp::mock(&origins.0).map_err(|_| Failure::Unavailable)?;
+        let mut authority = TorDelivery::new(ADMIN, auth, http)?;
+        let mut foreign = ADMIN;
+        foreign.scope.profile = Profile::Promo;
+        for (endpoint, chat) in [(foreign, NonZeroI64::new(-2)), (ADMIN, None)] {
+            let gateway = WorkerPoller::build(endpoint, &origins.1, &"b".repeat(32), true)
+                .map_err(|_| Failure::Unavailable)?;
+            assert_eq!(
+                gateway.deliver_one(&mut authority, chat),
+                Err(Failure::WrongEndpoint)
+            );
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|_| Failure::Unavailable)??;
+    assert_eq!(tor.received_requests().await.map(|r| r.len()), Some(0));
+    assert_eq!(worker.received_requests().await.map(|r| r.len()), Some(0));
+    Ok(())
+}
+
+#[tokio::test]
+async fn empty_queue_and_denied_handoff_never_send() -> Result<(), Failure> {
+    for empty in [true, false] {
+        let tor = MockServer::start().await;
+        let worker = MockServer::start().await;
+        let scope = json!({"bot_id":1,"stage":"test","profile":"admin"});
+        let mut claim = scope.clone();
+        claim["lease"] = Value::Null;
+        if !empty {
+            claim["lease"] = json!({"intent":11,"epoch":2,"binding_revision":3});
+            tor_route(&tor, "begin", claim.clone(), ResponseTemplate::new(403)).await;
+        }
+        tor_route(
+            &tor,
+            "claim",
+            scope,
+            ResponseTemplate::new(200).set_body_json(claim),
+        )
+        .await;
+        let origins = (tor.uri(), worker.uri());
+        let result = tokio::task::spawn_blocking(move || {
+            let (mut authority, gateway) = clients(origins)?;
+            gateway.deliver_one(&mut authority, NonZeroI64::new(-2))
+        })
+        .await
+        .map_err(|_| Failure::Unavailable)?;
+        if empty {
+            assert_eq!(result, Ok(None));
+        } else {
+            assert_eq!(result, Err(Failure::NotAuthorized));
+        }
+        tor.verify().await;
+        assert_eq!(worker.received_requests().await.map(|r| r.len()), Some(0));
+    }
+    Ok(())
 }
