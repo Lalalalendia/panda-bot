@@ -265,7 +265,10 @@ async fn admin_poll_requires_exact_tor_ack_without_replay() -> Result<(), PollEr
         ] {
             Mock::given(method("POST"))
                 .and(path(format!("/internal/panda/v1/inbox/{route}")))
-                .and(header("authorization", format!("Bearer {}", "b".repeat(32))))
+                .and(header(
+                    "authorization",
+                    format!("Bearer {}", "b".repeat(32)),
+                ))
                 .and(body_json(body))
                 .respond_with(ResponseTemplate::new(200).set_body_json(reply))
                 .expect(1)

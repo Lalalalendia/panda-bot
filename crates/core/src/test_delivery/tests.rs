@@ -156,7 +156,8 @@ fn polling_and_delivery_require_independent_switches() {
     };
     assert!(Config::load(intake, fixture_key).is_none());
     assert!(Connection::for_poll(intake, fixture_key).is_some_and(|c| {
-        c.endpoint.scope.profile == Profile::Admin && c.endpoint.scope.environment == Environment::Test
+        c.endpoint.scope.profile == Profile::Admin
+            && c.endpoint.scope.environment == Environment::Test
     }));
 }
 
