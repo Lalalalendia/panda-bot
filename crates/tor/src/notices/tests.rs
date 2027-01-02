@@ -175,3 +175,5 @@ fn invalid_offer_and_chapter_id_fail_without_staging() {
     assert_eq!(tor.run(), Err(Error::Invalid));
     assert!(tor.staged.is_none());
 }
+
+mod translator;

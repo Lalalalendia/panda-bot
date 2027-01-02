@@ -78,6 +78,42 @@ impl Site {
         self.object("books", id, "/comments")
     }
 
+    pub(crate) fn creator_books(&self) -> String {
+        format!("{}/me/books", self.0)
+    }
+
+    pub(crate) fn finance(&self) -> String {
+        format!("{}/me/finance", self.0)
+    }
+
+    pub(crate) fn teams(&self) -> String {
+        format!("{}/me/teams", self.0)
+    }
+
+    pub(crate) fn author_book(&self, id: u64) -> Result<String, Error> {
+        self.object("me/books", id, "")
+    }
+
+    pub(crate) fn stats(&self, id: u64) -> Result<String, Error> {
+        self.object("books", id, "/stats")
+    }
+
+    pub(crate) fn issues(&self, id: u64) -> Result<String, Error> {
+        self.object("me/books", id, "/issues")
+    }
+
+    pub(crate) fn queue(&self, id: u64) -> Result<String, Error> {
+        self.object("me/books", id, "/settings/delayed-publication")
+    }
+
+    pub(crate) fn import(&self, id: u64) -> Result<String, Error> {
+        self.object("me/books", id, "/chapters/import")
+    }
+
+    pub(crate) fn team(&self, id: u64) -> Result<String, Error> {
+        self.object("me/teams", id, "")
+    }
+
     fn object(&self, path: &str, id: u64, suffix: &str) -> Result<String, Error> {
         if !safe_id(id) {
             return Err(Error::Invalid);

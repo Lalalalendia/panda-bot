@@ -3,7 +3,7 @@
 use crate::Profile;
 
 mod private;
-pub use private::{private_message, PrivateMessage};
+pub use private::{private_document, private_message, PrivateDocument, PrivateMessage};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Chat {
@@ -93,12 +93,40 @@ pub const COMMANDS: &[Command] = &[
         false
     ),
     command!(Tor, "digest", "F11", "Дайджест", Bound, false, false),
+    command!(Tor, "sales", "F13", "Продажи", Translator, false, false),
     command!(Tor, "income", "F14", "Доходы", Translator, false, false),
     command!(
         Tor,
-        "book_stats",
-        "F21",
-        "Статистика книги",
+        "audience",
+        "F15",
+        "Аудитория",
+        Translator,
+        false,
+        false
+    ),
+    command!(
+        Tor,
+        "issues",
+        "F16",
+        "Ошибки текста",
+        Translator,
+        false,
+        false
+    ),
+    command!(
+        Tor,
+        "moderation_status",
+        "F17",
+        "Решения модерации",
+        Translator,
+        false,
+        false
+    ),
+    command!(
+        Tor,
+        "releases",
+        "F18",
+        "Отложенный выпуск",
         Translator,
         false,
         false
@@ -114,6 +142,24 @@ pub const COMMANDS: &[Command] = &[
     ),
     command!(
         Tor,
+        "import",
+        "F20",
+        "Импорт глав",
+        Translator,
+        false,
+        false
+    ),
+    command!(
+        Tor,
+        "book_stats",
+        "F21",
+        "Статистика книги",
+        Translator,
+        false,
+        true
+    ),
+    command!(
+        Tor,
         "payouts",
         "F22",
         "Статусы выплат",
@@ -122,6 +168,15 @@ pub const COMMANDS: &[Command] = &[
         false
     ),
     command!(Tor, "teams", "F23", "Команды", Translator, false, false),
+    command!(
+        Tor,
+        "campaigns",
+        "F24",
+        "Кампании",
+        Translator,
+        false,
+        false
+    ),
     admin!("moderation", "F25", "Модерация"),
     admin!("reports", "F26", "Жалобы"),
     admin!("support", "F27", "Обращения"),

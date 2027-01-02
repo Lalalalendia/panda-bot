@@ -65,6 +65,7 @@ pub enum Notice {
         minimum_chapters: u32,
     },
     SupportReply,
+    Translator(crate::translator::notices::Notice),
 }
 
 impl Notice {
@@ -77,6 +78,7 @@ impl Notice {
             Self::Mail => "F07",
             Self::VolumeOffer { .. } => "F08",
             Self::SupportReply => "F12",
+            Self::Translator(notice) => notice.feature(),
         }
     }
 
@@ -142,6 +144,7 @@ impl Notice {
                 ))
             }
             Self::VolumeOffer { .. } => Err(Error::Mismatch),
+            Self::Translator(notice) => notice.render(site),
             Self::SupportReply => Ok(format!("Получен ответ службы поддержки TOR\n{}", site.support())),
         }
     }
