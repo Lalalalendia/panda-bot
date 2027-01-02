@@ -169,7 +169,7 @@ pub(crate) fn run_poll() -> ExitCode {
 /// Read only small private regular files from the explicitly provisioned
 /// credential directory. A trailing LF or CRLF is permitted, not arbitrary
 /// whitespace. Never accept credentials on argv or print their contents.
-fn read_key(path: &Path) -> Option<String> {
+pub(crate) fn read_key(path: &Path) -> Option<String> {
     let before = fs::symlink_metadata(path).ok()?;
     if !before.is_file() || before.permissions().mode() & 0o077 != 0 {
         return None;

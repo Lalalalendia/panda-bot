@@ -1,0 +1,19 @@
+[Unit]
+Description=Panda Admin isolated statistics digest (one edition)
+ConditionPathExists=/etc/panda-admin-test/digest.env
+
+[Service]
+Type=oneshot
+User=panda-admin-test
+EnvironmentFile=/etc/panda-admin-test/digest.env
+LoadCredential=panda-tor-key:/etc/panda-admin-test/panda-tor-key
+ExecStart=/usr/local/bin/panda-admin --digest-test-once
+SuccessExitStatus=2
+TimeoutStartSec=20s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX
+UMask=0077
