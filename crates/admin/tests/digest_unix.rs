@@ -10,7 +10,8 @@ use std::{
 };
 
 type Result<T> = std::io::Result<T>;
-const TARGET: &str = r#"{"bot_id":17,"kind":"statistics","profile":"admin","recipient":23,"stage":"test"}"#;
+const TARGET: &str =
+    r#"{"bot_id":17,"kind":"statistics","profile":"admin","recipient":23,"stage":"test"}"#;
 const METRICS: &str = r#"{"F31":{"active":17,"readers":null}}"#;
 
 fn command() -> Command {
@@ -80,7 +81,11 @@ fn exercise(metrics: &str, target: &str, ack: Option<&str>, expected: i32) -> Re
         .as_secs();
     let slot = format!(
         r#"{{"schedule":5,"binding":6,"policy":7,"revision":8,"cadence":"daily","start":{},"end":{},"due":{},"expires":{},"observed":{},"offset":0,"quiet":null}}"#,
-        now - 86460, now - 60, now - 30, now + 60, now - 1
+        now - 86460,
+        now - 60,
+        now - 30,
+        now + 60,
+        now - 1
     );
     let reply = if metrics.is_empty() {
         format!(r#"{{"target":{target},"slot":null}}"#)
@@ -99,9 +104,7 @@ fn exercise(metrics: &str, target: &str, ack: Option<&str>, expected: i32) -> Re
     let fetch = exchange(&listener, "next", &reply)?;
     assert!(fetch.contains(r#""recipient":23"#));
     if let Some(status) = ack {
-        let reply = format!(
-            r#"{{"target":{target},"slot":{slot},"count":1,"status":"{status}"}}"#
-        );
+        let reply = format!(r#"{{"target":{target},"slot":{slot},"count":1,"status":"{status}"}}"#);
         let body = exchange(&listener, "stage", &reply)?;
         assert!(body.contains("Активные пользователи: 17"));
         assert!(body.contains("Читатели: нет данных"));
@@ -134,7 +137,12 @@ fn empty_scope_and_schema_errors_do_not_stage() -> Result<()> {
     exercise("", TARGET, None, 2)?;
     exercise(METRICS, &TARGET.replace("23", "24"), None, 1)?;
     exercise(r#"{"F31":{"active":17}}"#, TARGET, None, 1)?;
-    exercise(r#"{"F31":{"active":1,"readers":0,"extra":3}}"#, TARGET, None, 1)
+    exercise(
+        r#"{"F31":{"active":1,"readers":0,"extra":3}}"#,
+        TARGET,
+        None,
+        1,
+    )
 }
 
 #[test]

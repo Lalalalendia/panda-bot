@@ -87,7 +87,9 @@ impl Client {
         let dir = PathBuf::from(env::var_os("CREDENTIALS_DIRECTORY").ok_or(BAD)?);
         if !dir.is_absolute()
             || !socket.is_absolute()
-            || !socket.symlink_metadata().is_ok_and(|m| m.file_type().is_socket())
+            || !socket
+                .symlink_metadata()
+                .is_ok_and(|m| m.file_type().is_socket())
         {
             return Err(BAD);
         }
@@ -115,13 +117,9 @@ impl Client {
 
     pub fn fetch(&mut self) -> Result<Option<Slot>, PollError> {
         self.slot = None;
-        let reply = self.http.request(
-            NEXT,
-            &self.credential,
-            self.target.clone(),
-            1024,
-            64 * 1024,
-        )?;
+        let reply =
+            self.http
+                .request(NEXT, &self.credential, self.target.clone(), 1024, 64 * 1024)?;
         if reply["target"] != self.target {
             return Err(BAD);
         }
@@ -165,12 +163,16 @@ impl Client {
         let slot = self.slot.take().ok_or(BAD)?;
         if parts.is_empty()
             || parts.len() > 22
-            || parts.iter().any(|p| crate::commands::validate_text(p).is_err())
+            || parts
+                .iter()
+                .any(|p| crate::commands::validate_text(p).is_err())
         {
             return Err(BAD);
         }
         let body = json!({"target": self.target, "slot": slot, "parts": parts});
-        let reply = self.http.request(STAGE, &self.credential, body, 65536, 4096)?;
+        let reply = self
+            .http
+            .request(STAGE, &self.credential, body, 65536, 4096)?;
         if reply.as_object().ok_or(BAD)?.len() != 4
             || reply["target"] != self.target
             || reply["slot"] != slot
