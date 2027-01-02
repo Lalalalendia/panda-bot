@@ -1,4 +1,5 @@
 //! Shared runtime. A binary is permanently bound to one profile.
+pub mod commands;
 pub mod delivery;
 mod http_client;
 pub mod inbox;
