@@ -80,6 +80,10 @@ export async function handle(request, env, fetcher, equal, timeout = ms => Abort
   if (request.method !== "POST" || u.search || !route || route[1] !== env.STAGE
     || route[2] !== env.PROFILE || !allowed(env.PROFILE, route[3])) return fail(403, "route");
   const method = route[3];
+  // Bind the requested sender to this Worker's configured token before handoff.
+  if (method === "sendMessage" && request.headers.get("x-panda-bot") !== env.BOT_ID) {
+    return fail(403, "identity");
+  }
   const type = request.headers.get("content-type")?.split(";")[0].trim();
   let payload;
   if (type === "image/jpeg" && method === "sendPhoto") {
