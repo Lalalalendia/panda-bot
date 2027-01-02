@@ -115,7 +115,9 @@ pub struct Payout {
 
 impl Payout {
     pub(super) fn lines(&self, now: u64) -> Result<String, Error> {
-        if !safe_id(self.id) || self.amount_minor <= 0 || self.created_at == 0
+        if !safe_id(self.id)
+            || self.amount_minor <= 0
+            || self.created_at == 0
             || self.created_at > now
         {
             return Err(Error::Mismatch);
@@ -131,7 +133,10 @@ impl Payout {
         };
         Ok(format!(
             "Заявка №{} · {}\n{}\nСоздана: {} UTC\n{decision}",
-            self.id, pc(self.amount_minor), self.state.label(), timestamp(self.created_at, 0)?
+            self.id,
+            pc(self.amount_minor),
+            self.state.label(),
+            timestamp(self.created_at, 0)?
         ))
     }
 }

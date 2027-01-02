@@ -2,15 +2,17 @@
 //! No local ledger, analytics, scheduler or account/ownership decisions.
 use crate::{
     reader::{Query, ReadCommand},
-    safe_id, site::label, Error, Site,
+    safe_id,
+    site::label,
+    Error, Site,
 };
 use std::num::NonZeroU64;
 
 pub mod finance;
 pub mod notices;
 pub mod operations;
-pub mod statistics;
 mod render;
+pub mod statistics;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Days {
@@ -82,7 +84,9 @@ impl Window {
 // Bounded proleptic Gregorian conversion for source timestamps; this is
 // presentation only, never the canonical calculation of reporting windows.
 fn timestamp(seconds: u64, offset: u64) -> Result<String, Error> {
-    let seconds = seconds.checked_add(offset).filter(|v| *v <= 253_402_300_799)
+    let seconds = seconds
+        .checked_add(offset)
+        .filter(|v| *v <= 253_402_300_799)
         .ok_or(Error::Invalid)?;
     let day = (seconds / 86_400) as i64 + 719_468;
     let era = day / 146_097;

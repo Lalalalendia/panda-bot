@@ -10,9 +10,11 @@ pub struct Rating {
 impl Rating {
     fn lines(&self) -> Result<String, Error> {
         match (self.hundredths, self.votes) {
-            (Some(value), Some(votes)) if (100..=500).contains(&value) && votes > 0 => {
-                Ok(format!("{}.{:02}/5 · голосов: {votes}", value / 100, value % 100))
-            }
+            (Some(value), Some(votes)) if (100..=500).contains(&value) && votes > 0 => Ok(format!(
+                "{}.{:02}/5 · голосов: {votes}",
+                value / 100,
+                value % 100
+            )),
             (None, votes) => Ok(format!("нет оценки · голосов: {}", count(votes))),
             _ => Err(Error::Mismatch),
         }

@@ -1,9 +1,9 @@
 //! PANDA-TOR-01. Read-only private command handling; TOR owns authorization.
+pub mod import_preview;
 pub mod notices;
 pub mod reader;
 mod site;
 pub mod translator;
-pub mod import_preview;
 pub use site::Site;
 
 use panda_core::{

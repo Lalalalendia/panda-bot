@@ -29,13 +29,19 @@ impl Format {
         let (format, allowed): (Self, &[&str]) = match extension.to_ascii_lowercase().as_str() {
             "txt" => (Self::Txt, &["text/plain"]),
             "md" => (Self::Markdown, &["text/plain", "text/markdown"]),
-            "docx" => (Self::Docx, &[
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            ]),
-            "zip" => (Self::Zip, &["application/zip", "application/x-zip-compressed"]),
+            "docx" => (
+                Self::Docx,
+                &["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+            ),
+            "zip" => (
+                Self::Zip,
+                &["application/zip", "application/x-zip-compressed"],
+            ),
             _ => return Err(Error::Invalid),
         };
-        if mime.is_some_and(|value| value != "application/octet-stream" && !allowed.contains(&value)) {
+        if mime
+            .is_some_and(|value| value != "application/octet-stream" && !allowed.contains(&value))
+        {
             return Err(Error::Invalid);
         }
         Ok(format)
@@ -90,7 +96,11 @@ pub fn prepare(
     if document.declared_bytes > MAX_DECLARED_BYTES {
         return Err(Error::Invalid);
     }
-    let request = Request { endpoint, actor: document.actor, update: update.id };
+    let request = Request {
+        endpoint,
+        actor: document.actor,
+        update: update.id,
+    };
     let grant = authority.grant(request)?;
     if grant.context.request != request || !safe_id(grant.book_id) {
         return Err(Error::Mismatch);

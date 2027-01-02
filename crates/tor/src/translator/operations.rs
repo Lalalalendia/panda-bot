@@ -83,8 +83,8 @@ pub struct Queue {
 impl Queue {
     pub(super) fn lines(&self) -> Result<String, Error> {
         if matches!((self.ready, self.waiting), (Some(ready), Some(waiting)) if ready > waiting)
-            || (self.state != QueueState::Enabled &&
-                (self.next.is_some() || self.last.is_some() || self.reserve_days.is_some()))
+            || (self.state != QueueState::Enabled
+                && (self.next.is_some() || self.last.is_some() || self.reserve_days.is_some()))
             || self.next.is_some_and(|next| next == 0)
             || self.last.is_some_and(|last| last == 0)
             || matches!((self.next, self.last), (Some(next), Some(last)) if next > last)
@@ -98,7 +98,10 @@ impl Queue {
             QueueState::Blocked => "Фронтир заблокирован",
         };
         let msk = |value: Option<u64>| {
-            value.map_or_else(|| Ok("нет данных".to_owned()), |date| timestamp(date, 10_800))
+            value.map_or_else(
+                || Ok("нет данных".to_owned()),
+                |date| timestamp(date, 10_800),
+            )
         };
         Ok(format!(
             "{}\nРасписание: {state}\nОжидают: {} · готовы: {}\nСтарые индивидуальные таймеры: {}\nБлижайший слот (МСК): {}\nПоследний слот (МСК): {}\nЗапас дней: {}",
@@ -137,11 +140,13 @@ impl Team {
         };
         let mut text = format!(
             "{} · {role}\nПубличные участники: {}",
-            label(&self.title)?, count(self.public_members)
+            label(&self.title)?,
+            count(self.public_members)
         );
         if self.role == TeamRole::Owner {
             text.push_str(&format!(
-                "\nЗаявки на рассмотрении: {}", count(self.applications_to_review)
+                "\nЗаявки на рассмотрении: {}",
+                count(self.applications_to_review)
             ));
         }
         Ok(text)

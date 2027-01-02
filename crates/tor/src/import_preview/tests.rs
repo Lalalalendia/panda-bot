@@ -4,7 +4,10 @@ use panda_core::{Environment, Profile, Scope};
 
 fn endpoint() -> Endpoint {
     Endpoint {
-        scope: Scope { profile: Profile::Tor, environment: Environment::Test },
+        scope: Scope {
+            profile: Profile::Tor,
+            environment: Environment::Test,
+        },
         bot_id: NonZeroU64::MIN,
     }
 }
@@ -13,8 +16,11 @@ fn event(name: &str, mime: &str, size: u64) -> Update {
     let payload = r#"{"update_id":7,"message":{"date":100,"message_id":1,"chat":{"type":"private","id":9},"from":{"id":9,"is_bot":false},"document":{"file_id":"fixture_file","file_name":"FILENAME","mime_type":"MIMETYPE","file_size":SIZE}}}"#;
     Update {
         id: 7,
-        payload: payload.replace("FILENAME", name).replace("MIMETYPE", mime)
-            .replace("SIZE", &size.to_string()).into_bytes(),
+        payload: payload
+            .replace("FILENAME", name)
+            .replace("MIMETYPE", mime)
+            .replace("SIZE", &size.to_string())
+            .into_bytes(),
     }
 }
 
@@ -31,8 +37,14 @@ impl Tor {
     fn new() -> Self {
         Self {
             context: Context {
-                request: Request { endpoint: endpoint(), actor: 9, update: 7 },
-                viewer: Viewer::Bound { binding_revision: NonZeroU64::MIN },
+                request: Request {
+                    endpoint: endpoint(),
+                    actor: 9,
+                    update: 7,
+                },
+                viewer: Viewer::Bound {
+                    binding_revision: NonZeroU64::MIN,
+                },
                 policy_revision: NonZeroU64::MIN,
             },
             owner: true,
@@ -75,7 +87,11 @@ fn accepted_metadata_is_preview_only_and_limited_by_tor() -> Result<(), Error> {
     for (name, mime, format) in [
         ("главы.TXT", "text/plain", Format::Txt),
         ("главы.md", "text/markdown", Format::Markdown),
-        ("главы.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", Format::Docx),
+        (
+            "главы.docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            Format::Docx,
+        ),
         ("главы.zip", "application/zip", Format::Zip),
     ] {
         let mut tor = Tor::new();
@@ -84,7 +100,15 @@ fn accepted_metadata_is_preview_only_and_limited_by_tor() -> Result<(), Error> {
     }
     let mut tor = Tor::new();
     tor.max_bytes = 49;
-    assert_eq!(prepare(endpoint(), &event("a.txt", "text/plain", 50), &mut tor, || 110), Err(Error::Invalid));
+    assert_eq!(
+        prepare(
+            endpoint(),
+            &event("a.txt", "text/plain", 50),
+            &mut tor,
+            || 110
+        ),
+        Err(Error::Invalid)
+    );
     assert!(tor.staged.is_none());
     Ok(())
 }
@@ -108,10 +132,15 @@ fn unsafe_metadata_and_nonoriginal_documents_are_rejected_before_authority() {
         ("false", "true"),
         ("\"document\":", "\"caption\":\"publish_now\",\"document\":"),
         ("\"document\":", "\"forward_origin\":{},\"document\":"),
-        ("\"document\":", "\"media_group_id\":\"album\",\"document\":"),
+        (
+            "\"document\":",
+            "\"media_group_id\":\"album\",\"document\":",
+        ),
     ] {
         let mut update = event("a.txt", "text/plain", 50);
-        update.payload = String::from_utf8_lossy(&update.payload).replace(from, to).into_bytes();
+        update.payload = String::from_utf8_lossy(&update.payload)
+            .replace(from, to)
+            .into_bytes();
         assert!(prepare(endpoint(), &update, &mut tor, || 110).is_err());
     }
     assert_eq!(tor.grants, 0);
@@ -128,10 +157,24 @@ fn owner_selection_and_revision_are_fenced_before_staging() {
             2 => tor.context.request.actor = 10,
             _ => tor.revoked = true,
         }
-        assert!(prepare(endpoint(), &event("a.txt", "text/plain", 50), &mut tor, || 110).is_err());
+        assert!(prepare(
+            endpoint(),
+            &event("a.txt", "text/plain", 50),
+            &mut tor,
+            || 110
+        )
+        .is_err());
         assert!(tor.staged.is_none());
     }
     let mut tor = Tor::new();
-    assert_eq!(prepare(endpoint(), &event("a.txt", "text/plain", 50), &mut tor, || 400), Err(Error::Stale));
+    assert_eq!(
+        prepare(
+            endpoint(),
+            &event("a.txt", "text/plain", 50),
+            &mut tor,
+            || 400
+        ),
+        Err(Error::Stale)
+    );
     assert_eq!(tor.grants, 0);
 }

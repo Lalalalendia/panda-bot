@@ -117,7 +117,10 @@ impl ReadCommand {
 pub enum Query {
     Search(String),
     Read(ReadCommand),
-    BookStats { book_id: u64, days: crate::translator::Days },
+    BookStats {
+        book_id: u64,
+        days: crate::translator::Days,
+    },
 }
 
 impl Query {
@@ -191,22 +194,22 @@ pub struct Page<T> {
 
 impl<T> Page<T> {
     pub(crate) fn info(&self) -> Result<String, Error> {
-    let len = self.rows.len() as u64;
-    if self.rows.len() > 6 || (len == 0 && self.more) {
-        return Err(Error::Mismatch);
+        let len = self.rows.len() as u64;
+        if self.rows.len() > 6 || (len == 0 && self.more) {
+            return Err(Error::Mismatch);
+        }
+        let count = match self.total {
+            Count::Exact(n) if n >= len && (n > len) == self.more => format!("Всего: {n}"),
+            Count::Approximate(n) if n >= len => format!("Примерно: {n}"),
+            Count::Unknown => "Общее количество неизвестно".to_owned(),
+            _ => return Err(Error::Mismatch),
+        };
+        Ok(if self.more {
+            format!("{count} · показана первая часть")
+        } else {
+            count
+        })
     }
-    let count = match self.total {
-        Count::Exact(n) if n >= len && (n > len) == self.more => format!("Всего: {n}"),
-        Count::Approximate(n) if n >= len => format!("Примерно: {n}"),
-        Count::Unknown => "Общее количество неизвестно".to_owned(),
-        _ => return Err(Error::Mismatch),
-    };
-    Ok(if self.more {
-        format!("{count} · показана первая часть")
-    } else {
-        count
-    })
-}
 }
 
 pub struct Collection {

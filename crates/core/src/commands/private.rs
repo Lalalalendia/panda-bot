@@ -58,7 +58,10 @@ pub fn private_message(update: &Update) -> Result<PrivateMessage, CommandError> 
     if message.get("document").is_some() {
         return Err(CommandError::Invalid);
     }
-    let text = message["text"].as_str().ok_or(CommandError::Invalid)?.to_owned();
+    let text = message["text"]
+        .as_str()
+        .ok_or(CommandError::Invalid)?
+        .to_owned();
     Ok(PrivateMessage { actor, date, text })
 }
 
@@ -77,7 +80,9 @@ pub fn private_document(update: &Update) -> Result<PrivateDocument, CommandError
     let bad = CommandError::Invalid;
     let message = &event["message"];
     if message.get("text").is_some()
-        || message.get("caption").is_some_and(|value| value.as_str() != Some(""))
+        || message
+            .get("caption")
+            .is_some_and(|value| value.as_str() != Some(""))
         || message.get("media_group_id").is_some()
     {
         return Err(bad);
@@ -85,12 +90,17 @@ pub fn private_document(update: &Update) -> Result<PrivateDocument, CommandError
     let document = &message["document"];
     let file_id = document["file_id"].as_str().ok_or(bad)?;
     if !(1..=512).contains(&file_id.len())
-        || !file_id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+        || !file_id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
     {
         return Err(bad);
     }
     let filename = document["file_name"].as_str().ok_or(bad)?;
-    let declared_bytes = document["file_size"].as_u64().filter(|n| *n > 0).ok_or(bad)?;
+    let declared_bytes = document["file_size"]
+        .as_u64()
+        .filter(|n| *n > 0)
+        .ok_or(bad)?;
     let mime = match document.get("mime_type") {
         None => None,
         Some(value) => Some(value.as_str().ok_or(bad)?.to_owned()),
