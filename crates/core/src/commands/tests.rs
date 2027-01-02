@@ -85,13 +85,12 @@ fn stale_menu_cannot_authorize_direct_command() {
 #[test]
 fn bounded_unicode_query_and_exact_mention() {
     let input = "/search@pandatestbot Восхождение 🐉";
-    match resolve(Profile::Tor, Chat::Group, BOT, input, |_| true).unwrap() {
-        Invocation::Feature { command, argument } => {
-            assert_eq!(command.feature, "F09");
-            assert_eq!(argument, "Восхождение 🐉");
-        }
-        Invocation::Menu => panic!("search was not resolved"),
-    }
+    let invocation = resolve(Profile::Tor, Chat::Group, BOT, input, |_| true);
+    let selected = match invocation {
+        Ok(Invocation::Feature { command, argument }) => Some((command.feature, argument)),
+        _ => None,
+    };
+    assert_eq!(selected, Some(("F09", "Восхождение 🐉")));
     assert_eq!(
         resolve(Profile::Tor, Chat::Private, BOT, "/search@OtherBot", |_| {
             true
