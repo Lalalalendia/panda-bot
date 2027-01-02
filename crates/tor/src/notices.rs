@@ -65,6 +65,7 @@ pub enum Notice {
         minimum_chapters: u32,
     },
     SupportReply,
+    Security(panda_core::security::Alert),
     Translator(crate::translator::notices::Notice),
 }
 
@@ -78,11 +79,12 @@ impl Notice {
             Self::Mail => "F07",
             Self::VolumeOffer { .. } => "F08",
             Self::SupportReply => "F12",
+            Self::Security(_) => "F58",
             Self::Translator(notice) => notice.feature(),
         }
     }
 
-    fn render(&self, site: &Site) -> Result<String, Error> {
+    fn render(&self, site: &Site, now: u64) -> Result<String, Error> {
         fn book_label(book: &Book) -> Result<&str, Error> {
             if !safe_id(book.id) {
                 return Err(Error::Invalid);
@@ -145,6 +147,7 @@ impl Notice {
             }
             Self::VolumeOffer { .. } => Err(Error::Mismatch),
             Self::Translator(notice) => notice.render(site),
+            Self::Security(alert) => Ok(format!("{}\n{}", alert.text(now).ok_or(Error::Stale)?, site.security())),
             Self::SupportReply => Ok(format!("Получен ответ службы поддержки TOR\n{}", site.support())),
         }
     }
@@ -197,7 +200,7 @@ pub fn prepare(
         return Err(Error::Stale);
     }
     let feature = grant.notice.feature();
-    let text = grant.notice.render(site)?;
+    let text = grant.notice.render(site, checked)?;
     validate_text(&text).map_err(|_| Error::Invalid)?;
     let finished = now();
     if finished < checked || !fresh(grant.observed_at, grant.expires_at, finished) {

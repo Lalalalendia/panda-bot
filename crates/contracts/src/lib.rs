@@ -26,6 +26,16 @@ impl Profile {
     }
 }
 
+/// Shared feature ownership is separate from any profile's entitlement.
+pub fn shared_feature(code: &str) -> bool {
+    include_str!("../../../architecture/features.tsv")
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .any(|(id, rest)| {
+            id == code && rest.split_once('\t').is_some_and(|(_, p)| p == "core")
+        })
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Environment {
     Test,

@@ -5,7 +5,7 @@ const BOT: &str = "PandaTestBot";
 #[test]
 fn registry_matches_roadmap_and_names_are_unique_per_profile() {
     for (index, command) in COMMANDS.iter().enumerate() {
-        assert!(command.profile.owns(command.feature));
+        assert!(command.registered());
         assert!(valid_name(command.name));
         assert!(!COMMANDS[..index]
             .iter()

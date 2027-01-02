@@ -161,6 +161,13 @@ pub(crate) fn run_poll() -> ExitCode {
     let result = config.connect().and_then(|(http, mut gateway)| {
         poll_cycle(&mut gateway, config.endpoint, config.tor_key, http)
     });
+    let event = match result {
+        Ok(0) => crate::audit::Event::InboxEmpty,
+        Ok(_) => crate::audit::Event::InboxCommitted,
+        Err(PollError::WebhookActive) => crate::audit::Event::WebhookActive,
+        Err(_) => crate::audit::Event::InboxUnconfirmed,
+    };
+    let _ = crate::audit::emit_admin_test(event);
     let (message, code) = poll_report(result);
     println!("panda-admin: {message}");
     ExitCode::from(code)
@@ -226,7 +233,17 @@ pub(crate) fn run() -> ExitCode {
         eprintln!("Admin test delivery disabled or invalid configuration");
         return ExitCode::FAILURE;
     };
-    let (message, code) = report(config.execute());
+    let result = config.execute();
+    let event = match result {
+        Ok(Some(Receipt::Sent(_))) => crate::audit::Event::DeliveryConfirmed,
+        Ok(None) => crate::audit::Event::DeliveryEmpty,
+        Ok(Some(Receipt::RateLimited(_))) => crate::audit::Event::DeliveryDeferred,
+        Ok(Some(Receipt::Unknown)) => crate::audit::Event::DeliveryUnknown,
+        Ok(Some(Receipt::Blocked | Receipt::Moved(_) | Receipt::Rejected)) => crate::audit::Event::DeliveryRejected,
+        Err(_) => crate::audit::Event::DeliveryUnconfirmed,
+    };
+    let _ = crate::audit::emit_admin_test(event);
+    let (message, code) = report(result);
     println!("panda-admin: {message}");
     ExitCode::from(code)
 }
