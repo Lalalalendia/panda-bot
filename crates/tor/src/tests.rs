@@ -172,7 +172,7 @@ fn commands_are_a_read_only_subset_of_the_shared_registry() {
     {
         if let Some(id) = ReadCommand::from_name(command.name) {
             assert_eq!(id.feature(), command.feature);
-            assert!(Profile::Tor.owns(id.feature()));
+            assert!(command.registered());
             assert_eq!(
                 id.public(),
                 command.access == panda_core::commands::Access::Public
@@ -472,3 +472,5 @@ fn inconsistent_pages_and_noncanonical_text_are_rejected() -> Result<(), Error> 
 }
 
 mod translator;
+
+mod security;

@@ -78,6 +78,14 @@ impl Site {
         self.object("books", id, "/comments")
     }
 
+    pub(crate) fn login(&self) -> String {
+        format!("{}/login", self.0)
+    }
+
+    pub(crate) fn security(&self) -> String {
+        format!("{}/me/security/sessions", self.0)
+    }
+
     pub(crate) fn creator_books(&self) -> String {
         format!("{}/me/books", self.0)
     }

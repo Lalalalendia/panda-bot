@@ -12,6 +12,7 @@ pub enum ReadCommand {
     Collections,
     Support,
     Library,
+    Login,
     Continue,
     Recommendations,
     Digest,
@@ -30,13 +31,14 @@ pub enum ReadCommand {
 }
 
 impl ReadCommand {
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::Search,
         Self::New,
         Self::Popular,
         Self::Collections,
         Self::Support,
         Self::Library,
+        Self::Login,
         Self::Continue,
         Self::Recommendations,
         Self::Digest,
@@ -62,6 +64,7 @@ impl ReadCommand {
             "collections" => Some(Self::Collections),
             "support" => Some(Self::Support),
             "library" => Some(Self::Library),
+            "login" => Some(Self::Login),
             "continue" => Some(Self::Continue),
             "recommendations" => Some(Self::Recommendations),
             "digest" => Some(Self::Digest),
@@ -87,6 +90,7 @@ impl ReadCommand {
             Self::New | Self::Popular | Self::Collections => "TOR-GUEST-001",
             Self::Support => "F12",
             Self::Library => "F04",
+            Self::Login => "F57",
             Self::Continue => "F10",
             Self::Recommendations => "F05",
             Self::Digest => "F11",
@@ -296,6 +300,7 @@ pub enum Projection {
     Digest(Digest),
     /// Until the guest/linked support bridge exists, provide navigation only.
     Support,
+    Login(panda_core::security::LoginStatus),
     Translator(crate::translator::Report),
     Unavailable(ReadCommand),
 }
@@ -309,6 +314,10 @@ impl Projection {
         now: u64,
     ) -> Result<String, Error> {
         match self {
+            Self::Login(status) if viewer.bound() && query.command() == ReadCommand::Login => {
+                Ok(format!("{}\n{}", status.description(), site.login()))
+            }
+            Self::Login(_) => Err(Error::Denied),
             Self::Translator(report) if viewer.bound() => report.render(site, query, now),
             Self::Translator(_) => Err(Error::Denied),
             reader => render::projection(reader, site, viewer, query.command(), now),

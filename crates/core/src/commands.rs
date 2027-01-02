@@ -31,6 +31,21 @@ pub struct Command {
     pub query: bool,
 }
 
+impl Command {
+    /// Explicit registry mapping for one shared feature. This does not
+    /// turn all Core capabilities into commands or broaden profile access.
+    pub fn registered(&self) -> bool {
+        self.profile.owns(self.feature)
+            || (self.profile == Profile::Tor
+                && self.name == "login"
+                && self.feature == "F57"
+                && self.access == Access::Bound
+                && !self.group
+                && !self.query
+                && panda_contracts::shared_feature(self.feature))
+    }
+}
+
 macro_rules! command {
     ($profile:ident, $name:literal, $feature:literal, $title:literal, $access:ident, $group:literal, $query:literal) => {
         Command {
@@ -73,6 +88,15 @@ pub const COMMANDS: &[Command] = &[
         false
     ),
     command!(Tor, "support", "F12", "Поддержка", Public, false, false),
+    command!(
+        Tor,
+        "login",
+        "F57",
+        "Вход через Telegram",
+        Bound,
+        false,
+        false
+    ),
     command!(Tor, "library", "F04", "Библиотека", Bound, false, false),
     command!(
         Tor,
@@ -254,7 +278,7 @@ pub enum Invocation<'a> {
 }
 
 fn visible(command: &Command, profile: Profile, chat: Chat) -> bool {
-    command.profile == profile && (chat == Chat::Private || command.group)
+    command.registered() && command.profile == profile && (chat == Chat::Private || command.group)
 }
 
 fn valid_name(name: &str) -> bool {
