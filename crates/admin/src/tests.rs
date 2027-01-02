@@ -191,9 +191,13 @@ fn no_cross_scope_or_cross_report_staging() {
 fn expiry_during_read_and_revocation_before_stage() {
     let mut tor = errors();
     let clock = Cell::new(100);
-    let result = handle(endpoint(), "TestAdminBot", &update("/errors"), &mut tor, || {
-        clock.replace(clock.get() + 20)
-    });
+    let result = handle(
+        endpoint(),
+        "TestAdminBot",
+        &update("/errors"),
+        &mut tor,
+        || clock.replace(clock.get() + 20),
+    );
     assert_eq!(result, Err(Error::Stale));
     assert!(tor.staged.is_none());
     let mut tor = errors();

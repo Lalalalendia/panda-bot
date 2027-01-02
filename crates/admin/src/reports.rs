@@ -101,7 +101,9 @@ reports! {
     Backups "F40" {
         age_hours: "Часов с успешной копии",
         failed: "Ошибки",
-        verified: "Проверено копий"
+        size_bytes: "Размер последней копии, байт",
+        verified: "Проверено копий",
+        invalid: "Ошибки проверки копий"
     },
     Errors "F41" {
         missing: "HTTP 404",
@@ -115,19 +117,25 @@ reports! {
     },
     Seo "F43" {
         pages: "Новые страницы",
+        indexed: "Проиндексировано страниц",
         submitted: "Передано IndexNow",
         errors: "Ошибки"
     },
     Queues "F44" {
         pending: "В очереди",
+        oldest_minutes: "Ожидание старейшей задачи, мин.",
+        stalled: "Зависшие задачи",
         running: "В работе",
         failed: "Ошибки"
     },
     Dependencies "F45" {
+        audit_failures: "Ошибки cargo audit",
+        deny_failures: "Ошибки cargo deny",
         vulnerable: "Уязвимые зависимости",
         critical: "Критические уязвимости"
     },
     Certificates "F46" {
+        renewed: "Обновлены",
         expired: "Истекли",
         days_left: "Дней до ближайшего истечения"
     },

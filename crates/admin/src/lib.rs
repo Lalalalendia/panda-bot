@@ -128,7 +128,10 @@ pub fn handle(
             if data.context != context || data.report.feature() != command.feature {
                 return Err(Error::Mismatch);
             }
-            if data.observed_at == 0 || data.observed_at > now() || data.observed_at >= data.expires_at {
+            if data.observed_at == 0
+                || data.observed_at > now()
+                || data.observed_at >= data.expires_at
+            {
                 return Err(Error::Stale);
             }
             expires = expires.min(data.expires_at);
